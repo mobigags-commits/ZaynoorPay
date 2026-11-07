@@ -33,12 +33,24 @@ export const AdminReportsPage: React.FC = () => {
               Platform Liquidity & Volume Reports
             </h1>
           </div>
-          <button
-            onClick={() => alert('Exporting signed regulatory audit package...')}
-            className="px-4 py-2 bg-white/10 hover:bg-white/20 text-white rounded-xl text-xs font-bold transition-colors"
-          >
-            Export Signed Compliance Bundle
-          </button>
+          <div className="flex items-center gap-2">
+            <a
+              href="/api/admin/export/csv?type=transactions"
+              download
+              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Export Ledger CSV</span>
+            </a>
+            <a
+              href="/api/admin/export/csv?type=submissions"
+              download
+              className="px-4 py-2 bg-white/10 hover:bg-white/20 text-white rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Export Inquiries CSV</span>
+            </a>
+          </div>
         </div>
 
         {/* Corridor Breakdown Cards */}

@@ -242,6 +242,29 @@ export const Header: React.FC = () => {
                       <span>{isAdmin ? 'Admin Dashboard' : t.nav.dashboard}</span>
                       <ShieldCheck className="w-3.5 h-3.5 text-[#D6B36A]" />
                     </button>
+                    {isAdmin && (
+                      <>
+                        <button
+                          onClick={() => handleNav('/admin/submissions')}
+                          className="w-full text-left px-4 py-2 hover:bg-amber-50 text-amber-900 font-semibold flex items-center justify-between"
+                        >
+                          <span>Form Submissions & Inquiries</span>
+                          <span className="text-[10px] bg-amber-500/20 text-amber-800 px-1.5 py-0.5 rounded font-bold">Queue</span>
+                        </button>
+                        <button
+                          onClick={() => handleNav('/admin/users')}
+                          className="w-full text-left px-4 py-2 hover:bg-slate-50 text-slate-700"
+                        >
+                          User & KYC Management
+                        </button>
+                        <button
+                          onClick={() => handleNav('/admin/transactions')}
+                          className="w-full text-left px-4 py-2 hover:bg-slate-50 text-slate-700"
+                        >
+                          Transaction Monitoring
+                        </button>
+                      </>
+                    )}
                     {!isAdmin && (
                       <>
                         <button

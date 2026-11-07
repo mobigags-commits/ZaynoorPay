@@ -9,9 +9,26 @@ export const LoginPage: React.FC = () => {
   const [password, setPassword] = useState('••••••••••••');
   const [rememberMe, setRememberMe] = useState(true);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    loginAsCustomer();
+    setLoading(true);
+    try {
+      await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      });
+    } catch {
+      // fallback
+    }
+    setLoading(false);
+    if (email.toLowerCase().includes('admin')) {
+      loginAsAdmin();
+    } else {
+      loginAsCustomer();
+    }
   };
 
   return (

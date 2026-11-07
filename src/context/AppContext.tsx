@@ -11,6 +11,7 @@ import {
   CurrencyCode 
 } from '../types';
 import { Language, translations } from '../translations';
+import { ApiClient } from '../services/api';
 
 interface AppContextType {
   // Navigation & Route
@@ -655,6 +656,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     setTransactions(prev => [newTx, ...prev]);
 
+    // Commit to permanent database storage
+    fetch('/api/wallet/transfer', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        amount,
+        currency,
+        recipient,
+        note: note || newTx.title,
+        category,
+      }),
+    }).catch(() => {});
+
     // Real-time zero-investment owner revenue accretion from platform transactions
     const earnedFee = customFee > 0 ? customFee : (type === 'bill_payment' ? 0.35 : (type === 'mobile_topup' ? 0.25 : (type === 'merchant_qr' ? 0.40 : 0.10)));
     setOwnerWallet(prev => {
@@ -753,6 +767,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }]
     };
     setTickets(prev => [newTicket, ...prev]);
+
+    // Commit to permanent database
+    ApiClient.createTicket({
+      subject: ticket.subject,
+      category: ticket.category,
+      priority: ticket.priority,
+      message: initialMessage,
+    }).catch(() => {});
   };
 
   const replyTicket = (ticketId: string, message: string) => {
@@ -775,6 +797,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       return t;
     }));
+
+    // Commit to permanent database
+    ApiClient.replyTicket(ticketId, message, 'user', user.name).catch(() => {});
   };
 
   const markNotificationAsRead = (id: string) => {

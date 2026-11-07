@@ -1,0 +1,165 @@
+{
+  "submissions": [
+    {
+      "id": "sub_1794088761970_v875",
+      "name": "Ahmad Khan",
+      "email": "ahmad@example.com",
+      "phone": "+923001234567",
+      "subject": "Merchant Integration Query",
+      "category": "account",
+      "message": "We want to integrate ZaynoorPay gateway into our Lahore store.",
+      "status": "reviewed",
+      "createdAt": "2026-11-07T21:59:21.970Z",
+      "ip": "::ffff:127.0.0.1"
+    },
+    {
+      "id": "sub_101",
+      "name": "Kashif Riaz",
+      "email": "kashif.riaz@fintechpk.org",
+      "phone": "+92 300 4819201",
+      "subject": "Corporate API Integration for Payroll",
+      "category": "business",
+      "priority": "high",
+      "message": "We would like to connect our HR management system via ZaynoorPay batch payroll REST APIs for 450 employees.",
+      "status": "pending",
+      "createdAt": "2026-10-30T10:15:00.000Z",
+      "ip": "182.185.142.10"
+    },
+    {
+      "id": "sub_102",
+      "name": "Dr. Sarah Jenkins",
+      "email": "s.jenkins@oxfordremit.co.uk",
+      "phone": "+44 7700 900142",
+      "subject": "UK to Pakistan Corridor Verification",
+      "category": "transaction",
+      "priority": "medium",
+      "message": "Inquiring about daily volume limits for GBP to PKR instant remittances over 50,000 GBP per calendar month.",
+      "status": "resolved",
+      "createdAt": "2026-10-29T14:22:00.000Z",
+      "ip": "82.165.197.1"
+    }
+  ],
+  "users": [
+    {
+      "id": "usr_zaynoor_8829",
+      "name": "Aris K. Ahmed",
+      "email": "aris.ahmed@example.com",
+      "phone": "+1 (555) 382-9014",
+      "role": "customer",
+      "tier": 2,
+      "kycStatus": "verified",
+      "balances": {
+        "USD": 14875.5,
+        "PKR": 685000,
+        "EUR": 3240,
+        "GBP": 2150,
+        "AED": 8400,
+        "SAR": 5600
+      },
+      "createdAt": "2025-01-15T00:00:00.000Z"
+    },
+    {
+      "id": "usr_zaynoor_founder",
+      "name": "Zaynoor Founder",
+      "email": "mobigags@gmail.com",
+      "phone": "+92 300 8492019",
+      "role": "admin",
+      "tier": 3,
+      "kycStatus": "verified",
+      "balances": {
+        "USD": 148250,
+        "PKR": 41280000,
+        "EUR": 15000,
+        "GBP": 12000,
+        "AED": 50000,
+        "SAR": 35000
+      },
+      "createdAt": "2025-01-01T00:00:00.000Z"
+    }
+  ],
+  "transactions": [
+    {
+      "id": "tx_1794088850063",
+      "type": "add_money",
+      "title": "Deposit via Bank Transfer",
+      "amount": 500,
+      "currency": "USD",
+      "fee": 0,
+      "netAmount": 500,
+      "recipient": "Zaynoor Primary Wallet",
+      "sender": "Inbound (Bank Transfer)",
+      "status": "completed",
+      "timestamp": "2026-11-07 22:00",
+      "category": "deposit",
+      "referenceNumber": "DEP-PK-98124",
+      "note": "Online IBFT deposit from HBL"
+    },
+    {
+      "id": "tx_992140",
+      "type": "send",
+      "title": "Transfer to Farhan Tariq",
+      "amount": 320,
+      "currency": "USD",
+      "fee": 0.5,
+      "netAmount": 320.5,
+      "recipient": "Farhan Tariq (ZN-7712)",
+      "sender": "Aris K. Ahmed",
+      "status": "completed",
+      "timestamp": "2026-10-25 18:24",
+      "category": "transfer",
+      "referenceNumber": "ZN-REF-20261025-99214",
+      "note": "Consulting milestone clearance"
+    },
+    {
+      "id": "tx_992139",
+      "type": "receive",
+      "title": "Received from Global Solutions UK",
+      "amount": 1450,
+      "currency": "USD",
+      "fee": 0,
+      "netAmount": 1450,
+      "recipient": "Aris K. Ahmed",
+      "sender": "Global Solutions UK Ltd",
+      "status": "completed",
+      "timestamp": "2026-10-24 11:15",
+      "category": "deposit",
+      "referenceNumber": "ZN-REF-20261024-88410",
+      "note": "Invoice #4409 payout"
+    }
+  ],
+  "kyc_requests": [
+    {
+      "id": "kyc_8921",
+      "userId": "usr_zaynoor_8829",
+      "fullName": "Aris K. Ahmed",
+      "documentType": "Passport / National CNIC",
+      "idNumber": "42101-9842109-1",
+      "dob": "1994-06-12",
+      "address": "House 42, St 11, DHA Phase 6, Karachi",
+      "status": "verified",
+      "submittedAt": "2026-10-20T08:30:00.000Z",
+      "reviewedBy": "Admin Compliance",
+      "reviewedAt": "2026-10-20T09:15:00.000Z"
+    }
+  ],
+  "tickets": [
+    {
+      "id": "TIC-884192",
+      "subject": "Verification of TRC-20 USDT Deposit",
+      "category": "transaction",
+      "priority": "medium",
+      "status": "open",
+      "createdAt": "2026-10-28 14:10",
+      "lastUpdated": "2026-10-28 14:10",
+      "messages": [
+        {
+          "id": "msg_1",
+          "sender": "user",
+          "senderName": "Aris K. Ahmed",
+          "text": "Sent 500 USDT TRC-20, awaiting 12 block confirmations.",
+          "timestamp": "2026-10-28 14:10"
+        }
+      ]
+    }
+  ]
+}

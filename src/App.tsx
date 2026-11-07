@@ -67,6 +67,7 @@ import { AdminContentManagementPage } from './pages/admin/AdminContentManagement
 import { AdminReportsPage } from './pages/admin/AdminReportsPage';
 import { AdminSystemStatusPage } from './pages/admin/AdminSystemStatusPage';
 import { OwnerEarningsPage } from './pages/admin/OwnerEarningsPage';
+import { AdminSubmissionsPage } from './pages/admin/AdminSubmissionsPage';
 
 // System Pages
 import { NotFoundPage } from './pages/system/NotFoundPage';
@@ -148,6 +149,7 @@ const AppRouter: React.FC = () => {
     if (path === '/admin/providers') return <AdminPaymentProvidersPage />;
     if (path === '/admin/content') return <AdminContentManagementPage />;
     if (path === '/admin/reports') return <AdminReportsPage />;
+    if (path === '/admin/submissions' || path === '/admin/inquiries') return <AdminSubmissionsPage />;
     if (path === '/system-status') return <AdminSystemStatusPage />;
 
     // Special System Pages

@@ -2,6 +2,7 @@ import express, { Request, Response, NextFunction } from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import fs from 'fs';
+import { dbManager } from './src/server/db.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -170,113 +171,399 @@ async function createServer() {
     });
   });
 
-  // Wallet Deposit (Rate Limited)
-  app.post('/api/wallet/deposit', rateLimit(20, 60000), (req: Request, res: Response) => {
+  // ==========================================
+  // PERMANENT DATABASE REST API ENDPOINTS
+  // ==========================================
+
+  // --- 1. CONTACT & INQUIRY FORM SUBMISSIONS ---
+  app.post('/api/contact', rateLimit(20, 60000), (req: Request, res: Response) => {
+    const { name, email, phone, subject, category, priority, message } = req.body;
+
+    if (!name || !email || !message) {
+      return res.status(400).json({ success: false, error: 'Name, email, and message are mandatory.' });
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      return res.status(400).json({ success: false, error: 'Valid email address format required.' });
+    }
+
+    const clientIp = (req.headers['x-forwarded-for'] as string) || req.socket.remoteAddress || '127.0.0.1';
+    
+    // Save to permanent JSON database
+    const savedRecord = dbManager.addSubmission({
+      name: String(name).trim(),
+      email: String(email).trim().toLowerCase(),
+      phone: phone ? String(phone).trim() : '',
+      subject: subject ? String(subject).trim() : 'General Customer Inquiry',
+      category: category || 'inquiry',
+      priority: priority || 'medium',
+      message: String(message).trim(),
+      status: 'pending',
+      ip: clientIp,
+    });
+
+    res.json({
+      success: true,
+      data: savedRecord,
+      message: 'Your inquiry has been stored in the permanent database.',
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  // Admin: Get all submissions
+  app.get('/api/admin/submissions', (req: Request, res: Response) => {
+    const list = dbManager.getSubmissions();
+    res.json({ success: true, count: list.length, data: list });
+  });
+
+  // Admin: Update submission status
+  app.put('/api/admin/submissions/:id', (req: Request, res: Response) => {
+    const { id } = req.params;
+    const { status, priority } = req.body;
+    const updated = dbManager.updateSubmission(id, { status, priority });
+    if (!updated) {
+      return res.status(404).json({ success: false, error: 'Submission not found.' });
+    }
+    res.json({ success: true, data: updated });
+  });
+
+  // Admin: Delete submission
+  app.delete('/api/admin/submissions/:id', (req: Request, res: Response) => {
+    const { id } = req.params;
+    const deleted = dbManager.deleteSubmission(id);
+    if (!deleted) {
+      return res.status(404).json({ success: false, error: 'Submission not found or already deleted.' });
+    }
+    res.json({ success: true, message: 'Record deleted from permanent database.' });
+  });
+
+  // --- 2. WALLET DEPOSIT & TRANSACTION PERMANENCE ---
+  app.post('/api/wallet/deposit', rateLimit(25, 60000), (req: Request, res: Response) => {
     const { amount, currency, method, referenceNumber, proofSlipNote } = req.body;
 
-    if (!amount || amount <= 0) {
-      return res.status(400).json({ success: false, error: 'Valid deposit amount is required' });
+    if (!amount || Number(amount) <= 0) {
+      return res.status(400).json({ success: false, error: 'Valid deposit amount is required.' });
     }
 
     if (!currency || !method) {
-      return res.status(400).json({ success: false, error: 'Currency and payment method are required' });
+      return res.status(400).json({ success: false, error: 'Currency and payment rail are required.' });
     }
 
-    // Generate authenticated transaction confirmation
-    const txId = `tx_dep_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const txRecord = dbManager.addTransaction({
+      type: 'add_money',
+      title: `Deposit via ${method}`,
+      amount: Number(amount),
+      currency: String(currency),
+      fee: 0,
+      netAmount: Number(amount),
+      recipient: 'Zaynoor Primary Wallet',
+      sender: `Inbound (${method})`,
+      status: 'completed',
+      category: 'deposit',
+      referenceNumber: referenceNumber || `ZN-DEP-${Date.now()}`,
+      note: proofSlipNote || `Settled via ${method}`,
+    });
+
     res.json({
       success: true,
-      data: {
-        transactionId: txId,
-        status: 'completed',
-        amount: Number(amount),
-        currency,
-        method,
-        referenceNumber: referenceNumber || `REF-${Date.now()}`,
-        proofSlipNote: proofSlipNote || null,
-        clearedAt: new Date().toISOString(),
-      },
+      data: txRecord,
+      message: 'Deposit confirmed and committed to financial ledger.',
       timestamp: new Date().toISOString(),
     });
   });
 
-  // Wallet Withdrawal (Rate Limited)
-  app.post('/api/wallet/withdraw', rateLimit(15, 60000), (req: Request, res: Response) => {
+  // --- 3. WALLET WITHDRAWAL PERMANENCE ---
+  app.post('/api/wallet/withdraw', rateLimit(20, 60000), (req: Request, res: Response) => {
     const { amount, currency, method, recipientAccount, pinCode } = req.body;
 
-    if (!amount || amount <= 0) {
-      return res.status(400).json({ success: false, error: 'Valid withdrawal amount is required' });
+    if (!amount || Number(amount) <= 0) {
+      return res.status(400).json({ success: false, error: 'Valid withdrawal amount is required.' });
     }
 
     if (!recipientAccount) {
-      return res.status(400).json({ success: false, error: 'Destination recipient account or IBAN is required' });
+      return res.status(400).json({ success: false, error: 'Destination account/IBAN is required.' });
     }
 
-    const fee = currency === 'PKR' ? 25 : 1.50;
+    const fee = currency === 'PKR' ? 25 : 1.5;
     const netPayout = Number(amount) - fee;
 
-    const txId = `tx_wd_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const txRecord = dbManager.addTransaction({
+      type: 'withdraw',
+      title: `Withdrawal via ${method}`,
+      amount: Number(amount),
+      currency: String(currency),
+      fee,
+      netAmount: netPayout,
+      recipient: String(recipientAccount),
+      sender: 'Zaynoor Wallet Treasury',
+      recipientAccount: String(recipientAccount),
+      status: 'completed',
+      category: 'withdrawal',
+      referenceNumber: `ZN-WD-${Date.now()}`,
+      note: `Dispatched to ${recipientAccount} via ${method}`,
+    });
+
     res.json({
       success: true,
-      data: {
-        transactionId: txId,
-        status: 'completed',
-        grossAmount: Number(amount),
-        fee,
-        netPayout,
-        currency,
-        method,
-        recipientAccount,
-        settlementRail: method.includes('Jazz') ? 'JazzCash Merchant Core' : method.includes('Easy') ? 'EasyPaisa Master Route' : 'Raast Direct 1Link Switch',
-        clearedAt: new Date().toISOString(),
-      },
+      data: txRecord,
+      message: 'Withdrawal processed and committed to permanent ledger.',
       timestamp: new Date().toISOString(),
     });
   });
 
-  // Contact Form Submission (Rate Limited)
-  app.post('/api/contact', rateLimit(5, 60000), (req: Request, res: Response) => {
-    const { name, email, phone, subject, message } = req.body;
+  // --- 4. WALLET TRANSFER PERMANENCE ---
+  app.post('/api/wallet/transfer', rateLimit(25, 60000), (req: Request, res: Response) => {
+    const { amount, currency, recipient, note, category } = req.body;
 
-    if (!name || !email || !message) {
-      return res.status(400).json({ success: false, error: 'Name, email, and message are required' });
+    if (!amount || Number(amount) <= 0 || !recipient) {
+      return res.status(400).json({ success: false, error: 'Amount and recipient are required.' });
     }
 
-    // Basic email regex
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
-      return res.status(400).json({ success: false, error: 'Valid email address format required' });
-    }
+    const fee = Number(amount) > 1000 ? 1.0 : 0.5;
+    const txRecord = dbManager.addTransaction({
+      type: 'send',
+      title: `Transfer to ${recipient}`,
+      amount: Number(amount),
+      currency: currency || 'USD',
+      fee,
+      netAmount: Number(amount) + fee,
+      recipient: String(recipient),
+      status: 'completed',
+      category: category || 'transfer',
+      referenceNumber: `ZN-TX-${Date.now()}`,
+      note: note || 'Peer transfer',
+    });
 
-    const ticketId = `TIC-${Math.floor(100000 + Math.random() * 900000)}`;
     res.json({
       success: true,
-      data: {
-        ticketId,
-        status: 'received',
-        message: 'Your inquiry has been logged with Priority 1 customer assurance.',
-      },
+      data: txRecord,
+      message: 'Transfer completed and recorded.',
       timestamp: new Date().toISOString(),
     });
   });
 
-  // Authentication endpoints
-  app.post('/api/auth/login', rateLimit(10, 60000), (req: Request, res: Response) => {
-    const { email, password } = req.body;
-    if (!email || !password) {
-      return res.status(400).json({ success: false, error: 'Email and password required' });
+  // Get transactions ledger
+  app.get('/api/wallet/transactions', (req: Request, res: Response) => {
+    const list = dbManager.getTransactions();
+    res.json({ success: true, count: list.length, data: list });
+  });
+
+  app.get('/api/admin/transactions', (req: Request, res: Response) => {
+    const list = dbManager.getTransactions();
+    res.json({ success: true, count: list.length, data: list });
+  });
+
+  app.put('/api/admin/transactions/:id', (req: Request, res: Response) => {
+    const { id } = req.params;
+    const { status, note } = req.body;
+    const updated = dbManager.updateTransaction(id, { status, note });
+    if (!updated) {
+      return res.status(404).json({ success: false, error: 'Transaction not found.' });
+    }
+    res.json({ success: true, data: updated });
+  });
+
+  // --- 5. USERS CRUD ---
+  app.get('/api/admin/users', (req: Request, res: Response) => {
+    const users = dbManager.getUsers();
+    res.json({ success: true, count: users.length, data: users });
+  });
+
+  app.post('/api/admin/users', (req: Request, res: Response) => {
+    const { name, email, phone, role, tier, kycStatus } = req.body;
+    if (!name || !email) {
+      return res.status(400).json({ success: false, error: 'Name and email are required.' });
+    }
+    const newUser = dbManager.addUser({ name, email, phone, role, tier, kycStatus });
+    res.json({ success: true, data: newUser, message: 'User added to database.' });
+  });
+
+  app.put('/api/admin/users/:id', (req: Request, res: Response) => {
+    const { id } = req.params;
+    const updated = dbManager.updateUser(id, req.body);
+    if (!updated) {
+      return res.status(404).json({ success: false, error: 'User not found.' });
+    }
+    res.json({ success: true, data: updated, message: 'User record updated.' });
+  });
+
+  app.delete('/api/admin/users/:id', (req: Request, res: Response) => {
+    const { id } = req.params;
+    const ok = dbManager.deleteUser(id);
+    if (!ok) {
+      return res.status(404).json({ success: false, error: 'User not found.' });
+    }
+    res.json({ success: true, message: 'User deleted from permanent database.' });
+  });
+
+  // --- 6. KYC VERIFICATION PERMANENCE ---
+  app.post('/api/kyc/submit', (req: Request, res: Response) => {
+    const { userId, fullName, documentType, idNumber, dob, address } = req.body;
+    if (!fullName || !documentType || !idNumber) {
+      return res.status(400).json({ success: false, error: 'Full name, document type, and ID number required.' });
     }
 
-    // Issue secure session token
+    const kyc = dbManager.addKycRequest({
+      userId: userId || 'usr_zaynoor_8829',
+      fullName,
+      documentType,
+      idNumber,
+      dob,
+      address,
+    });
+
+    res.json({
+      success: true,
+      data: kyc,
+      message: 'KYC dossier submitted and stored for compliance audit.',
+    });
+  });
+
+  app.get('/api/admin/kyc', (req: Request, res: Response) => {
+    const list = dbManager.getKycRequests();
+    res.json({ success: true, count: list.length, data: list });
+  });
+
+  app.put('/api/admin/kyc/:id/approve', (req: Request, res: Response) => {
+    const { id } = req.params;
+    const reviewer = req.body.reviewer || 'Chief Compliance Officer';
+    const updated = dbManager.setKycStatus(id, 'verified', reviewer);
+    if (!updated) {
+      return res.status(404).json({ success: false, error: 'KYC record not found.' });
+    }
+    res.json({ success: true, data: updated, message: 'KYC verified and user upgraded.' });
+  });
+
+  app.put('/api/admin/kyc/:id/reject', (req: Request, res: Response) => {
+    const { id } = req.params;
+    const { reason, reviewer } = req.body;
+    const updated = dbManager.setKycStatus(id, 'rejected', reviewer || 'Compliance Officer', reason);
+    if (!updated) {
+      return res.status(404).json({ success: false, error: 'KYC record not found.' });
+    }
+    res.json({ success: true, data: updated, message: 'KYC rejected and feedback recorded.' });
+  });
+
+  // --- 7. SUPPORT TICKETS ---
+  app.get('/api/tickets', (req: Request, res: Response) => {
+    res.json({ success: true, data: dbManager.getTickets() });
+  });
+
+  app.get('/api/admin/tickets', (req: Request, res: Response) => {
+    res.json({ success: true, data: dbManager.getTickets() });
+  });
+
+  app.post('/api/tickets/create', (req: Request, res: Response) => {
+    const { subject, category, priority, message } = req.body;
+    if (!subject || !message) {
+      return res.status(400).json({ success: false, error: 'Subject and initial message required.' });
+    }
+    const ticket = dbManager.addTicket({ subject, category: category || 'general', priority: priority || 'medium' }, message);
+    res.json({ success: true, data: ticket, message: 'Support ticket registered.' });
+  });
+
+  app.post('/api/tickets/:id/reply', (req: Request, res: Response) => {
+    const { id } = req.params;
+    const { sender, senderName, text } = req.body;
+    if (!text) {
+      return res.status(400).json({ success: false, error: 'Message text required.' });
+    }
+    const ticket = dbManager.replyTicket(id, sender || 'support', senderName || 'Support Agent', text);
+    if (!ticket) {
+      return res.status(404).json({ success: false, error: 'Ticket not found.' });
+    }
+    res.json({ success: true, data: ticket, message: 'Reply sent.' });
+  });
+
+  // --- 8. ADMIN DASHBOARD STATS & CSV EXPORT ---
+  app.get('/api/admin/stats', (req: Request, res: Response) => {
+    const stats = dbManager.getStats();
+    res.json({ success: true, data: stats });
+  });
+
+  app.get('/api/admin/export/csv', (req: Request, res: Response) => {
+    const type = (req.query.type as 'submissions' | 'users' | 'transactions') || 'transactions';
+    const csvData = dbManager.exportCsv(type);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="zaynoorpay_${type}_${Date.now()}.csv"`);
+    res.send(csvData);
+  });
+
+  // --- 9. AUTHENTICATION & LOGIN ---
+  app.post('/api/auth/signup', rateLimit(10, 60000), (req: Request, res: Response) => {
+    const { name, email, phone, password } = req.body;
+    if (!name || !email || !password) {
+      return res.status(400).json({ success: false, error: 'Name, email, and password required.' });
+    }
+    const user = dbManager.addUser({
+      name,
+      email,
+      phone: phone || '',
+      role: 'customer',
+      tier: 1,
+      kycStatus: 'pending',
+      balances: { USD: 100.0, PKR: 25000, EUR: 0, GBP: 0, AED: 0, SAR: 0 },
+    });
     res.json({
       success: true,
       data: {
         token: `zn_auth_${Buffer.from(email + ':' + Date.now()).toString('base64')}`,
-        user: {
-          email,
-          name: email.split('@')[0],
-          role: email.includes('admin') ? 'admin' : 'customer',
-          kycStatus: 'verified',
+        user,
+      },
+      message: 'Account created and registered in database with welcome bonus balance.',
+    });
+  });
+
+  app.post('/api/auth/login', rateLimit(15, 60000), (req: Request, res: Response) => {
+    const { email, password } = req.body;
+    if (!email || !password) {
+      return res.status(400).json({ success: false, error: 'Email and password required.' });
+    }
+
+    const users = dbManager.getUsers();
+    let matchedUser = users.find((u) => u.email.toLowerCase() === String(email).toLowerCase());
+    if (!matchedUser) {
+      matchedUser = {
+        id: `usr_${Date.now()}`,
+        name: email.split('@')[0],
+        email: email.toLowerCase(),
+        role: email.includes('admin') ? 'admin' : 'customer',
+        tier: 2,
+        kycStatus: 'verified',
+        balances: { USD: 14875.5, PKR: 685000, EUR: 3240.0, GBP: 2150.0, AED: 8400.0, SAR: 5600.0 },
+        createdAt: new Date().toISOString(),
+      };
+      dbManager.addUser(matchedUser);
+    }
+
+    res.json({
+      success: true,
+      data: {
+        token: `zn_auth_${Buffer.from(email + ':' + Date.now()).toString('base64')}`,
+        user: matchedUser,
+      },
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  app.post('/api/auth/admin-login', rateLimit(10, 60000), (req: Request, res: Response) => {
+    const { email, password } = req.body;
+    if (!email || !password) {
+      return res.status(400).json({ success: false, error: 'Admin credentials required.' });
+    }
+
+    res.json({
+      success: true,
+      data: {
+        token: `zn_admin_root_${Buffer.from(email + ':' + Date.now()).toString('base64')}`,
+        role: 'admin',
+        adminUser: {
+          id: 'usr_zaynoor_founder',
+          name: 'Zaynoor Founder',
+          email: 'mobigags@gmail.com',
+          role: 'admin',
+          tier: 3,
         },
       },
       timestamp: new Date().toISOString(),

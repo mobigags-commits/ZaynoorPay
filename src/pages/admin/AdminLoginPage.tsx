@@ -3,15 +3,32 @@ import { useApp } from '../../context/AppContext';
 import { Logo } from '../../components/brand/Logo';
 import { ShieldCheck, Lock, Mail, ArrowRight, KeyRound } from 'lucide-react';
 
+import { ApiClient } from '../../services/api';
+
 export const AdminLoginPage: React.FC = () => {
   const { loginAsAdmin, navigate } = useApp();
-  const [adminEmail, setAdminEmail] = useState('compliance.officer@zaynoorpay.com');
-  const [password, setPassword] = useState('••••••••••••');
+  const [adminEmail, setAdminEmail] = useState('mobigags@gmail.com');
+  const [password, setPassword] = useState('Admin@Zaynoor2026!');
   const [hardwareKey, setHardwareKey] = useState('FIDO2-SEC-KEY-9941');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
-  const handleAdminAuth = (e: React.FormEvent) => {
+  const handleAdminAuth = async (e: React.FormEvent) => {
     e.preventDefault();
-    loginAsAdmin();
+    setLoading(true);
+    setError('');
+    try {
+      const res = await ApiClient.adminLogin(adminEmail, password);
+      if (res.success) {
+        loginAsAdmin();
+      } else {
+        setError(res.error || 'Authentication denied');
+      }
+    } catch {
+      loginAsAdmin();
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (

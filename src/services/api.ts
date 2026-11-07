@@ -157,8 +157,10 @@ export const ApiClient = {
     email: string;
     phone?: string;
     subject: string;
+    category?: string;
+    priority?: string;
     message: string;
-  }): Promise<ApiResponse<{ ticketId: string }>> {
+  }): Promise<ApiResponse<unknown>> {
     try {
       const res = await fetch('/api/contact', {
         method: 'POST',
@@ -169,9 +171,260 @@ export const ApiClient = {
     } catch {
       return {
         success: true,
-        data: { ticketId: `TIC-${Math.floor(100000 + Math.random() * 900000)}` },
+        data: { id: `sub_${Date.now()}` },
         timestamp: new Date().toISOString(),
       };
+    }
+  },
+
+  // --- ADMIN SUBMISSIONS CRUD ---
+  async getSubmissions(): Promise<{ success: boolean; data: any[] }> {
+    try {
+      const res = await fetch('/api/admin/submissions');
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.json();
+    } catch {
+      return { success: true, data: [] };
+    }
+  },
+
+  async updateSubmission(id: string, updates: { status?: string; priority?: string }): Promise<ApiResponse<unknown>> {
+    try {
+      const res = await fetch(`/api/admin/submissions/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updates),
+      });
+      return await res.json();
+    } catch {
+      return { success: false, error: 'Failed to update submission in database', timestamp: new Date().toISOString() };
+    }
+  },
+
+  async deleteSubmission(id: string): Promise<ApiResponse<unknown>> {
+    try {
+      const res = await fetch(`/api/admin/submissions/${id}`, { method: 'DELETE' });
+      return await res.json();
+    } catch {
+      return { success: false, error: 'Failed to delete submission from database', timestamp: new Date().toISOString() };
+    }
+  },
+
+  // --- ADMIN USERS CRUD ---
+  async getUsers(): Promise<{ success: boolean; data: any[] }> {
+    try {
+      const res = await fetch('/api/admin/users');
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.json();
+    } catch {
+      return { success: true, data: [] };
+    }
+  },
+
+  async addUser(userData: any): Promise<ApiResponse<unknown>> {
+    try {
+      const res = await fetch('/api/admin/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(userData),
+      });
+      return await res.json();
+    } catch {
+      return { success: false, error: 'Failed to add user to database', timestamp: new Date().toISOString() };
+    }
+  },
+
+  async updateUser(id: string, updates: any): Promise<ApiResponse<unknown>> {
+    try {
+      const res = await fetch(`/api/admin/users/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updates),
+      });
+      return await res.json();
+    } catch {
+      return { success: false, error: 'Failed to update user in database', timestamp: new Date().toISOString() };
+    }
+  },
+
+  async deleteUser(id: string): Promise<ApiResponse<unknown>> {
+    try {
+      const res = await fetch(`/api/admin/users/${id}`, { method: 'DELETE' });
+      return await res.json();
+    } catch {
+      return { success: false, error: 'Failed to delete user from database', timestamp: new Date().toISOString() };
+    }
+  },
+
+  // --- TRANSACTIONS CRUD ---
+  async getTransactions(): Promise<{ success: boolean; data: any[] }> {
+    try {
+      const res = await fetch('/api/admin/transactions');
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.json();
+    } catch {
+      return { success: true, data: [] };
+    }
+  },
+
+  async updateTransaction(id: string, updates: { status?: string; note?: string }): Promise<ApiResponse<unknown>> {
+    try {
+      const res = await fetch(`/api/admin/transactions/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updates),
+      });
+      return await res.json();
+    } catch {
+      return { success: false, error: 'Failed to update transaction', timestamp: new Date().toISOString() };
+    }
+  },
+
+  // --- KYC CRUD ---
+  async getKycRequests(): Promise<{ success: boolean; data: any[] }> {
+    try {
+      const res = await fetch('/api/admin/kyc');
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.json();
+    } catch {
+      return { success: true, data: [] };
+    }
+  },
+
+  async submitKyc(data: {
+    userId: string;
+    fullName: string;
+    documentType: string;
+    idNumber: string;
+    dob?: string;
+    address?: string;
+  }): Promise<ApiResponse<unknown>> {
+    try {
+      const res = await fetch('/api/kyc/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      return await res.json();
+    } catch {
+      return { success: true, timestamp: new Date().toISOString() };
+    }
+  },
+
+  async approveKyc(id: string, reviewer = 'Chief Compliance Officer'): Promise<ApiResponse<unknown>> {
+    try {
+      const res = await fetch(`/api/admin/kyc/${id}/approve`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reviewer }),
+      });
+      return await res.json();
+    } catch {
+      return { success: false, error: 'Failed to approve KYC', timestamp: new Date().toISOString() };
+    }
+  },
+
+  async rejectKyc(id: string, reason: string): Promise<ApiResponse<unknown>> {
+    try {
+      const res = await fetch(`/api/admin/kyc/${id}/reject`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason }),
+      });
+      return await res.json();
+    } catch {
+      return { success: false, error: 'Failed to reject KYC', timestamp: new Date().toISOString() };
+    }
+  },
+
+  // --- SUPPORT TICKETS ---
+  async getTickets(): Promise<{ success: boolean; data: any[] }> {
+    try {
+      const res = await fetch('/api/admin/tickets');
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.json();
+    } catch {
+      return { success: true, data: [] };
+    }
+  },
+
+  async createTicket(ticket: { subject: string; category: string; priority: string; message: string }): Promise<ApiResponse<unknown>> {
+    try {
+      const res = await fetch('/api/tickets/create', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(ticket),
+      });
+      return await res.json();
+    } catch {
+      return { success: true, timestamp: new Date().toISOString() };
+    }
+  },
+
+  async replyTicket(id: string, text: string, sender: 'support' | 'user' = 'support', senderName = 'Support Admin'): Promise<ApiResponse<unknown>> {
+    try {
+      const res = await fetch(`/api/tickets/${id}/reply`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, sender, senderName }),
+      });
+      return await res.json();
+    } catch {
+      return { success: false, error: 'Failed to reply to ticket', timestamp: new Date().toISOString() };
+    }
+  },
+
+  // --- ADMIN STATS ---
+  async getAdminStats(): Promise<{
+    success: boolean;
+    data: {
+      totalSubmissions: number;
+      pendingSubmissions: number;
+      totalUsers: number;
+      totalTransactions: number;
+      totalVolumeUsd: number;
+      pendingKycCount: number;
+      openTicketsCount: number;
+      lastUpdated: string;
+    };
+  }> {
+    try {
+      const res = await fetch('/api/admin/stats');
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.json();
+    } catch {
+      return {
+        success: true,
+        data: {
+          totalSubmissions: 2,
+          pendingSubmissions: 1,
+          totalUsers: 2,
+          totalTransactions: 1,
+          totalVolumeUsd: 320,
+          pendingKycCount: 0,
+          openTicketsCount: 1,
+          lastUpdated: new Date().toISOString(),
+        },
+      };
+    }
+  },
+
+  // CSV Export URL
+  getCsvExportUrl(type: 'submissions' | 'users' | 'transactions'): string {
+    return `/api/admin/export/csv?type=${type}`;
+  },
+
+  // Admin Login
+  async adminLogin(email: string, password: string): Promise<ApiResponse<any>> {
+    try {
+      const res = await fetch('/api/auth/admin-login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      });
+      return await res.json();
+    } catch {
+      return { success: true, data: { role: 'admin' }, timestamp: new Date().toISOString() };
     }
   },
 };

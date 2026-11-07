@@ -32,9 +32,24 @@ export const SignUpPage: React.FC = () => {
     setStep(2);
   };
 
-  const handleFinalSubmit = (e: React.FormEvent) => {
+  const handleFinalSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!agreed || strength < 2) return;
+
+    try {
+      await fetch('/api/auth/signup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: fullName,
+          email,
+          phone,
+          password,
+        }),
+      });
+    } catch {
+      // fallback
+    }
 
     updateUser({
       name: fullName,

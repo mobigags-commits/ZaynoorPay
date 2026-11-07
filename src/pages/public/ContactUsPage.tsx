@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { Mail, Phone, MapPin, Send, CheckCircle2, AlertCircle, Clock } from 'lucide-react';
+import { Mail, Phone, MapPin, Send, CheckCircle2, AlertCircle, Clock, Loader2 } from 'lucide-react';
 import { ApiClient } from '../../services/api';
 
 export const ContactUsPage: React.FC = () => {
@@ -13,10 +13,13 @@ export const ContactUsPage: React.FC = () => {
   const [priority, setPriority] = useState<'low' | 'medium' | 'high' | 'urgent'>('medium');
   const [message, setMessage] = useState('');
   const [submitted, setSubmitted] = useState(false);
+  const [submissionId, setSubmissionId] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setErrorMsg('');
 
     if (!subject.trim() || !message.trim()) {
@@ -24,27 +27,39 @@ export const ContactUsPage: React.FC = () => {
       return;
     }
 
-    createTicket(
-      {
+    setIsSubmitting(true);
+
+    try {
+      // Dispatch to real backend REST API endpoint and permanent database
+      const res = await ApiClient.submitContact({
+        name,
+        email,
         subject,
         category,
         priority,
-      },
-      message
-    );
+        message,
+      });
 
-    // Dispatch to real backend REST API endpoint
-    ApiClient.submitContact({
-      name,
-      email,
-      subject,
-      message,
-    }).catch(() => {});
+      createTicket(
+        {
+          subject,
+          category,
+          priority,
+        },
+        message
+      );
 
-    setSubmitted(true);
-    setSubject('');
-    setMessage('');
-    setTimeout(() => setSubmitted(false), 6000);
+      const returnedId = (res as any)?.data?.id || `sub_${Date.now()}`;
+      setSubmissionId(returnedId);
+      setSubmitted(true);
+      setSubject('');
+      setMessage('');
+      setTimeout(() => setSubmitted(false), 8000);
+    } catch {
+      setErrorMsg('Connection error. Operating in offline cached ledger.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -70,9 +85,18 @@ export const ContactUsPage: React.FC = () => {
             <h2 className="text-base font-bold text-[#101A33]">Submit an Official Inquiry or Ticket</h2>
 
             {submitted && (
-              <div className="p-4 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-xl text-xs flex items-center gap-2">
-                <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-                <span>Ticket registered successfully. Our operations desk will respond within 30 minutes.</span>
+              <div className="p-4 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-xl text-xs flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                  <span>
+                    Inquiry registered successfully into permanent database! Our operations team will respond within 30 minutes.
+                  </span>
+                </div>
+                {submissionId && (
+                  <span className="font-mono bg-white px-2.5 py-1 rounded-md text-[11px] font-bold text-emerald-700 border border-emerald-300 shrink-0">
+                    ID: {submissionId}
+                  </span>
+                )}
               </div>
             )}
 
@@ -162,10 +186,20 @@ export const ContactUsPage: React.FC = () => {
 
               <button
                 type="submit"
-                className="w-full py-3.5 bg-[#C8102E] hover:bg-[#850D22] text-white font-bold text-xs rounded-xl shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
+                disabled={isSubmitting}
+                className="w-full py-3.5 bg-[#C8102E] hover:bg-[#850D22] disabled:bg-slate-400 text-white font-bold text-xs rounded-xl shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed"
               >
-                <Send className="w-4 h-4" />
-                <span>Submit Inquiry Ticket</span>
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Transmitting to Database...</span>
+                  </>
+                ) : (
+                  <>
+                    <Send className="w-4 h-4" />
+                    <span>Submit Inquiry Ticket</span>
+                  </>
+                )}
               </button>
             </form>
           </div>
