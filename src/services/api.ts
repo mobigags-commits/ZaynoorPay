@@ -35,6 +35,15 @@ export interface SystemStatusData {
   }>;
 }
 
+async function safeParseResponse(res: Response): Promise<any> {
+  const text = await res.text();
+  try {
+    return JSON.parse(text);
+  } catch {
+    return { success: false, error: `HTTP ${res.status}: Unexpected server response` };
+  }
+}
+
 export const ApiClient = {
   // System Health
   async getHealth(): Promise<{ status: string; uptime: number; version: string }> {
@@ -109,15 +118,11 @@ export const ApiClient = {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(params),
       });
-      return await res.json();
+      return await safeParseResponse(res);
     } catch {
-      // Local fallback
       return {
-        success: true,
-        data: {
-          transactionId: `tx_dep_${Date.now()}`,
-          status: 'completed',
-        },
+        success: false,
+        error: 'Network error while committing deposit.',
         timestamp: new Date().toISOString(),
       };
     }
@@ -137,15 +142,11 @@ export const ApiClient = {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(params),
       });
-      return await res.json();
+      return await safeParseResponse(res);
     } catch {
       return {
-        success: true,
-        data: {
-          transactionId: `tx_wd_${Date.now()}`,
-          status: 'completed',
-          fee: params.currency === 'PKR' ? 25 : 1.5,
-        },
+        success: false,
+        error: 'Network error while processing withdrawal.',
         timestamp: new Date().toISOString(),
       };
     }
@@ -167,11 +168,11 @@ export const ApiClient = {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
       });
-      return await res.json();
+      return await safeParseResponse(res);
     } catch {
       return {
-        success: true,
-        data: { id: `sub_${Date.now()}` },
+        success: false,
+        error: 'Network error while submitting contact inquiry.',
         timestamp: new Date().toISOString(),
       };
     }
@@ -422,9 +423,9 @@ export const ApiClient = {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password }),
       });
-      return await res.json();
+      return await safeParseResponse(res);
     } catch {
-      return { success: true, data: { role: 'admin' }, timestamp: new Date().toISOString() };
+      return { success: false, error: 'Network error during admin authentication.', timestamp: new Date().toISOString() };
     }
   },
 };

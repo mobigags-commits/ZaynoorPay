@@ -22,6 +22,8 @@ export const AdminUserManagementPage: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
   const [toastMsg, setToastMsg] = useState('');
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [formError, setFormError] = useState('');
 
   const [newUser, setNewUser] = useState({
     name: '',
@@ -78,20 +80,19 @@ export const AdminUserManagementPage: React.FC = () => {
   };
 
   const handleDeleteUser = async (id: string) => {
-    if (!window.confirm('Are you sure you want to delete this customer account from the permanent database?')) {
-      return;
-    }
     const res = await ApiClient.deleteUser(id);
     if (res.success) {
       setUserList((prev) => prev.filter((u) => u.id !== id));
+      setConfirmDeleteId(null);
       showToast('User account deleted from database.');
     }
   };
 
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newUser.name || !newUser.email) {
-      alert('Please enter Name and Email.');
+    setFormError('');
+    if (!newUser.name.trim() || !newUser.email.trim()) {
+      setFormError('Please enter both Full Name and Email Address.');
       return;
     }
 
@@ -108,6 +109,8 @@ export const AdminUserManagementPage: React.FC = () => {
       });
       await loadUsers();
       showToast('Customer account created and saved to permanent database.');
+    } else {
+      setFormError(res.error || 'Failed to create customer record.');
     }
   };
 
@@ -280,13 +283,30 @@ export const AdminUserManagementPage: React.FC = () => {
                         >
                           {u.status === 'frozen' ? 'Unfreeze' : 'Freeze'}
                         </button>
-                        <button
-                          onClick={() => handleDeleteUser(u.id)}
-                          className="p-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 transition cursor-pointer"
-                          title="Delete user"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        {confirmDeleteId === u.id ? (
+                          <div className="flex items-center gap-1">
+                            <button
+                              onClick={() => handleDeleteUser(u.id)}
+                              className="px-2 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-[10px] cursor-pointer"
+                            >
+                              Confirm
+                            </button>
+                            <button
+                              onClick={() => setConfirmDeleteId(null)}
+                              className="px-2 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 text-[10px] cursor-pointer"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            onClick={() => setConfirmDeleteId(u.id)}
+                            className="p-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 transition cursor-pointer"
+                            title="Delete user"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -308,6 +328,12 @@ export const AdminUserManagementPage: React.FC = () => {
               </button>
 
               <h3 className="font-bold text-base text-white">Create New Customer Account</h3>
+
+              {formError && (
+                <div className="p-2.5 rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-300 text-xs">
+                  {formError}
+                </div>
+              )}
 
               <form onSubmit={handleCreateUser} className="space-y-3 text-xs">
                 <div>

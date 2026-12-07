@@ -80,22 +80,24 @@ export const AdminSubmissionsPage: React.FC = () => {
     }
   };
 
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [formError, setFormError] = useState('');
+
   const handleDelete = async (id: string) => {
-    if (!window.confirm('Are you sure you want to delete this record permanently from the database?')) {
-      return;
-    }
     const res = await ApiClient.deleteSubmission(id);
     if (res.success) {
       setSubmissions((prev) => prev.filter((s) => s.id !== id));
       if (selectedSub?.id === id) setSelectedSub(null);
+      setConfirmDeleteId(null);
       showToast('Record deleted permanently from database.');
     }
   };
 
   const handleCreateSubmission = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newForm.name || !newForm.email || !newForm.message) {
-      alert('Please enter Name, Email, and Message.');
+    setFormError('');
+    if (!newForm.name.trim() || !newForm.email.trim() || !newForm.message.trim()) {
+      setFormError('Please enter Name, Email, and Message.');
       return;
     }
 
@@ -113,15 +115,18 @@ export const AdminSubmissionsPage: React.FC = () => {
       });
       await loadSubmissions();
       showToast('Inquiry added and synchronized to database.');
+    } else {
+      setFormError(res.error || 'Failed to save inquiry.');
     }
   };
 
   const filtered = submissions.filter((s) => {
+    const q = searchTerm.toLowerCase();
     const matchesSearch =
-      s.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      s.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      s.subject.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      s.message.toLowerCase().includes(searchTerm.toLowerCase());
+      (s.name || '').toLowerCase().includes(q) ||
+      (s.email || '').toLowerCase().includes(q) ||
+      (s.subject || '').toLowerCase().includes(q) ||
+      (s.message || '').toLowerCase().includes(q);
 
     const matchesStatus = statusFilter === 'all' || s.status === statusFilter;
     return matchesSearch && matchesStatus;
@@ -339,13 +344,30 @@ export const AdminSubmissionsPage: React.FC = () => {
                               <CheckCircle className="w-3.5 h-3.5" />
                             </button>
                           )}
-                          <button
-                            onClick={() => handleDelete(item.id)}
-                            className="p-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 transition"
-                            title="Delete Permanently"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          {confirmDeleteId === item.id ? (
+                            <div className="flex items-center gap-1">
+                              <button
+                                onClick={() => handleDelete(item.id)}
+                                className="px-2 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-[10px] cursor-pointer"
+                              >
+                                Confirm
+                              </button>
+                              <button
+                                onClick={() => setConfirmDeleteId(null)}
+                                className="px-2 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 text-[10px] cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              onClick={() => setConfirmDeleteId(item.id)}
+                              className="p-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 transition cursor-pointer"
+                              title="Delete Permanently"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -439,6 +461,12 @@ export const AdminSubmissionsPage: React.FC = () => {
               </button>
 
               <h3 className="font-bold text-base text-white">Log New Customer Inquiry / Submission</h3>
+
+              {formError && (
+                <div className="p-2.5 rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-300 text-xs">
+                  {formError}
+                </div>
+              )}
 
               <form onSubmit={handleCreateSubmission} className="space-y-3 text-xs">
                 <div className="grid grid-cols-2 gap-3">

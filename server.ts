@@ -17,11 +17,10 @@ async function createServer() {
   app.use(express.json({ limit: '5mb' }));
   app.use(express.urlencoded({ extended: true, limit: '5mb' }));
 
-  // 2. Comprehensive Security Headers
+  // 2. Comprehensive Security Headers (iFrame-compatible for AI Studio preview)
   app.use((req: Request, res: Response, next: NextFunction) => {
     // XSS & MIME sniffing protection
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
     res.setHeader('X-XSS-Protection', '1; mode=block');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
@@ -30,12 +29,12 @@ async function createServer() {
     res.setHeader(
       'Content-Security-Policy',
       "default-src 'self'; " +
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://pagead2.googlesyndication.com https://adservice.google.com https://www.google-analytics.com; " +
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://pagead2.googlesyndication.com https://adservice.google.com https://www.google-analytics.com https://www.googletagmanager.com https://ep1.adtrafficquality.google https://ep2.adtrafficquality.google https://fundingchoicesmessages.google.com https://tpc.googlesyndication.com; " +
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
       "font-src 'self' https://fonts.gstatic.com data:; " +
       "img-src 'self' data: https: blob:; " +
       "connect-src 'self' https: ws: wss:; " +
-      "frame-src 'self' https://googleads.g.doubleclick.net https://pagead2.googlesyndication.com;"
+      "frame-src 'self' https://googleads.g.doubleclick.net https://pagead2.googlesyndication.com https://ep1.adtrafficquality.google https://ep2.adtrafficquality.google https://tpc.googlesyndication.com https://fundingchoicesmessages.google.com;"
     );
 
     // Basic CORS
@@ -76,20 +75,30 @@ async function createServer() {
   };
 
   // 4. Critical Search Engine Endpoints (XML Sitemap & robots.txt)
-  app.get('/sitemap.xml', (req: Request, res: Response) => {
-    const sitemapPath = path.resolve(__dirname, 'public', 'sitemap.xml');
-    if (fs.existsSync(sitemapPath)) {
+  app.get(['/sitemap.xml', '/sitemap_index.xml'], (req: Request, res: Response) => {
+    const candidates = [
+      path.resolve(__dirname, 'public', 'sitemap.xml'),
+      path.resolve(__dirname, 'dist', 'sitemap.xml'),
+    ];
+    const found = candidates.find((p) => fs.existsSync(p));
+    if (found) {
       res.setHeader('Content-Type', 'application/xml; charset=utf-8');
-      return res.sendFile(sitemapPath);
+      res.setHeader('Cache-Control', 'public, max-age=3600');
+      return res.sendFile(found);
     }
     res.status(404).send('Sitemap not found');
   });
 
   app.get('/robots.txt', (req: Request, res: Response) => {
-    const robotsPath = path.resolve(__dirname, 'public', 'robots.txt');
-    if (fs.existsSync(robotsPath)) {
+    const candidates = [
+      path.resolve(__dirname, 'public', 'robots.txt'),
+      path.resolve(__dirname, 'dist', 'robots.txt'),
+    ];
+    const found = candidates.find((p) => fs.existsSync(p));
+    if (found) {
       res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-      return res.sendFile(robotsPath);
+      res.setHeader('Cache-Control', 'public, max-age=3600');
+      return res.sendFile(found);
     }
     res.status(404).send('Robots.txt not found');
   });
@@ -221,7 +230,10 @@ async function createServer() {
   app.put('/api/admin/submissions/:id', (req: Request, res: Response) => {
     const { id } = req.params;
     const { status, priority } = req.body;
-    const updated = dbManager.updateSubmission(id, { status, priority });
+    const updates: Record<string, any> = {};
+    if (status !== undefined) updates.status = status;
+    if (priority !== undefined) updates.priority = priority;
+    const updated = dbManager.updateSubmission(id, updates);
     if (!updated) {
       return res.status(404).json({ success: false, error: 'Submission not found.' });
     }
@@ -357,7 +369,10 @@ async function createServer() {
   app.put('/api/admin/transactions/:id', (req: Request, res: Response) => {
     const { id } = req.params;
     const { status, note } = req.body;
-    const updated = dbManager.updateTransaction(id, { status, note });
+    const updates: Record<string, any> = {};
+    if (status !== undefined) updates.status = status;
+    if (note !== undefined) updates.note = note;
+    const updated = dbManager.updateTransaction(id, updates);
     if (!updated) {
       return res.status(404).json({ success: false, error: 'Transaction not found.' });
     }
@@ -567,6 +582,14 @@ async function createServer() {
         },
       },
       timestamp: new Date().toISOString(),
+    });
+  });
+
+  // Return JSON 404 for unknown /api/* endpoints before SPA fallback
+  app.all('/api/*', (req: Request, res: Response) => {
+    res.status(404).json({
+      success: false,
+      error: `API endpoint not found: ${req.method} ${req.originalUrl}`,
     });
   });
 

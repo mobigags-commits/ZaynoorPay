@@ -18,6 +18,7 @@ import {
   RefreshCw
 } from 'lucide-react';
 import { CurrencyCode } from '../../types';
+import heroMockupImg from '../../assets/images/hero_fintech_mockup_1792997931529.jpg';
 
 export const HomePage: React.FC = () => {
   const { navigate, t, language, setAppMode } = useApp();
@@ -161,7 +162,7 @@ export const HomePage: React.FC = () => {
             <div className="lg:col-span-5 relative">
               <div className="relative mx-auto max-w-md rounded-2xl overflow-hidden shadow-2xl border border-white/20 bg-[#101A33] transform hover:scale-[1.01] transition-transform duration-300">
                 <img
-                  src="/src/assets/images/hero_fintech_mockup_1792997931529.jpg"
+                  src={heroMockupImg}
                   alt="ZaynoorPay Digital Wallet Mobile Application Interface"
                   className="w-full h-auto object-cover"
                   referrerPolicy="no-referrer"

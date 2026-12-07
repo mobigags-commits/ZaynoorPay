@@ -438,18 +438,44 @@ const INITIAL_OWNER_WALLET: import('../types').OwnerWallet = {
 
 const AppContext = createContext<AppContextType | null>(null);
 
+const safeParseStorage = <T,>(key: string, fallback: T): T => {
+  try {
+    const saved = localStorage.getItem(key);
+    if (!saved) return fallback;
+    return JSON.parse(saved) as T;
+  } catch {
+    return fallback;
+  }
+};
+
+const normalizeRoutePath = (rawPath: string): string => {
+  const cleaned = rawPath.trim();
+  if (!cleaned || cleaned === '#') return '/';
+  const withoutHash = cleaned.startsWith('#') ? cleaned.slice(1) : cleaned;
+  if (!withoutHash) return '/';
+  return withoutHash.startsWith('/') ? withoutHash : `/${withoutHash}`;
+};
+
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  // Navigation & Routing
+  // Navigation & Routing (supports both hash routes and direct path URLs)
   const [currentPath, setCurrentPath] = useState<string>(() => {
-    return window.location.hash ? window.location.hash.replace('#', '') : '/';
+    if (window.location.hash) {
+      return normalizeRoutePath(window.location.hash);
+    }
+    if (window.location.pathname && window.location.pathname !== '/') {
+      return normalizeRoutePath(window.location.pathname);
+    }
+    return '/';
   });
 
   const [language, setLanguageState] = useState<Language>(() => {
-    return (localStorage.getItem('zaynoor_lang') as Language) || 'en';
+    const saved = localStorage.getItem('zaynoor_lang');
+    return saved === 'ur' ? 'ur' : 'en';
   });
 
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
-    return (localStorage.getItem('zaynoor_theme') as 'light' | 'dark') || 'light';
+    const saved = localStorage.getItem('zaynoor_theme');
+    return saved === 'dark' ? 'dark' : 'light';
   });
   const [appMode, setAppMode] = useState<'web' | 'mobile_app'>('web');
   const [demoMode, setDemoMode] = useState<boolean>(true);
@@ -466,21 +492,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // User & Auth
   const [user, setUser] = useState<UserProfile>(() => {
-    const saved = localStorage.getItem('zaynoor_user');
-    return saved ? JSON.parse(saved) : DEFAULT_USER;
+    return safeParseStorage<UserProfile>('zaynoor_user', DEFAULT_USER);
   });
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(true);
   const [isAdmin, setIsAdmin] = useState<boolean>(false);
 
   // Financial Ledger
   const [transactions, setTransactions] = useState<Transaction[]>(() => {
-    const saved = localStorage.getItem('zaynoor_txs');
-    return saved ? JSON.parse(saved) : INITIAL_TRANSACTIONS;
+    return safeParseStorage<Transaction[]>('zaynoor_txs', INITIAL_TRANSACTIONS);
   });
 
   const [beneficiaries, setBeneficiaries] = useState<Beneficiary[]>(() => {
-    const saved = localStorage.getItem('zaynoor_ben');
-    return saved ? JSON.parse(saved) : INITIAL_BENEFICIARIES;
+    return safeParseStorage<Beneficiary[]>('zaynoor_ben', INITIAL_BENEFICIARIES);
   });
 
   const [tickets, setTickets] = useState<SupportTicket[]>(INITIAL_TICKETS);
@@ -491,8 +514,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Owner Wallet & Zero-Investment Earning Streams
   const [ownerWallet, setOwnerWallet] = useState<import('../types').OwnerWallet>(() => {
-    const saved = localStorage.getItem('zaynoor_owner_wallet');
-    return saved ? JSON.parse(saved) : INITIAL_OWNER_WALLET;
+    return safeParseStorage<import('../types').OwnerWallet>('zaynoor_owner_wallet', INITIAL_OWNER_WALLET);
   });
   const [earningStreams] = useState<import('../types').EarningStream[]>(INITIAL_EARNING_STREAMS);
 
@@ -516,8 +538,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Sync hash changes with navigation
   useEffect(() => {
     const handleHashChange = () => {
-      const hash = window.location.hash.replace('#', '');
-      setCurrentPath(hash || '/');
+      const normalized = normalizeRoutePath(window.location.hash || window.location.pathname || '/');
+      setCurrentPath(normalized);
       window.scrollTo(0, 0);
     };
     window.addEventListener('hashchange', handleHashChange);
@@ -525,8 +547,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   const navigate = (path: string) => {
-    window.location.hash = path;
-    setCurrentPath(path);
+    const normalized = normalizeRoutePath(path);
+    window.location.hash = normalized;
+    setCurrentPath(normalized);
     window.scrollTo(0, 0);
   };
 
@@ -597,9 +620,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       };
     }
 
-    // Check tier daily/monthly limits
-    if (isOutflow && user.tier === 1 && amount > 500) {
-      return { success: false, error: 'Tier 1 account limit is $500 per transaction. Upgrade your KYC tier for larger limits.' };
+    // Check tier daily/monthly limits (normalized to USD equivalent)
+    const usdEquivRate =
+      currency === 'USD' ? 1 :
+      currency === 'PKR' ? 1 / 278.4 :
+      currency === 'EUR' ? 1.085 :
+      currency === 'GBP' ? 1.264 :
+      currency === 'AED' ? 1 / 3.6725 :
+      currency === 'SAR' ? 1 / 3.751 : 1;
+    const amountInUsd = amount * usdEquivRate;
+
+    if (isOutflow && user.tier === 1 && amountInUsd > 500) {
+      return { success: false, error: 'Tier 1 account limit is $500 USD equivalent per transaction. Upgrade your KYC tier for larger limits.' };
     }
 
     // Generate unique verifiable reference and idempotency key

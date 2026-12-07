@@ -25,7 +25,7 @@ export const AdminLoginPage: React.FC = () => {
         setError(res.error || 'Authentication denied');
       }
     } catch {
-      loginAsAdmin();
+      setError('Unable to reach authentication server. Please retry.');
     } finally {
       setLoading(false);
     }
@@ -93,12 +93,19 @@ export const AdminLoginPage: React.FC = () => {
             </div>
           </div>
 
+          {error && (
+            <div className="p-3 rounded-xl bg-rose-500/20 border border-rose-500/40 text-rose-300 text-xs">
+              {error}
+            </div>
+          )}
+
           <button
             type="submit"
-            className="w-full py-3.5 bg-[#C8102E] hover:bg-[#850D22] text-white font-bold rounded-xl shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer mt-2"
+            disabled={loading}
+            className="w-full py-3.5 bg-[#C8102E] hover:bg-[#850D22] disabled:bg-slate-600 text-white font-bold rounded-xl shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer mt-2"
           >
             <ShieldCheck className="w-4 h-4 text-[#D6B36A]" />
-            <span>Authorize Regulatory Staff Session</span>
+            <span>{loading ? 'Verifying Credentials...' : 'Authorize Regulatory Staff Session'}</span>
           </button>
         </form>
 

@@ -10,6 +10,7 @@ import { Footer } from './components/common/Footer';
 import { CookieConsent } from './components/common/CookieConsent';
 import { ReceiptModal } from './components/common/ReceiptModal';
 import { MobileAppSimulator } from './components/mobile/MobileAppSimulator';
+import { ErrorBoundary } from './components/common/ErrorBoundary';
 
 // Public Pages
 import { HomePage } from './pages/public/HomePage';
@@ -141,7 +142,7 @@ const AppRouter: React.FC = () => {
     if (path === '/download-statements') return <DownloadStatementsPage />;
 
     // Admin Portal Pages
-    if (path === '/admin-login') return <AdminLoginPage />;
+    if (path === '/admin-login' || path === '/admin/login') return <AdminLoginPage />;
     if (path === '/admin') return <AdminDashboardPage />;
     if (path === '/owner-earnings' || path === '/admin/owner-earnings') return <OwnerEarningsPage />;
     if (path === '/admin/users') return <AdminUserManagementPage />;
@@ -176,8 +177,10 @@ const AppRouter: React.FC = () => {
 
 export default function App() {
   return (
-    <AppProvider>
-      <AppRouter />
-    </AppProvider>
+    <ErrorBoundary>
+      <AppProvider>
+        <AppRouter />
+      </AppProvider>
+    </ErrorBoundary>
   );
 }

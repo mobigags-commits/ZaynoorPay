@@ -2,6 +2,7 @@ import React from 'react';
 import { useApp } from '../../context/AppContext';
 import { Logo } from '../../components/brand/Logo';
 import { Shield, Sparkles, Building2, Users2, Lock, Award, ArrowRight } from 'lucide-react';
+import aboutTeamImg from '../../assets/images/about_fintech_team_1792997932115.jpg';
 
 export const AboutPage: React.FC = () => {
   const { navigate, language } = useApp();
@@ -29,7 +30,7 @@ export const AboutPage: React.FC = () => {
         {/* Visual Showcase: Fintech Architecture Room */}
         <div className="relative rounded-3xl overflow-hidden shadow-xl border border-slate-200">
           <img
-            src="/src/assets/images/about_fintech_team_1792997932115.jpg"
+            src={aboutTeamImg}
             alt="ZaynoorPay Financial Operations Center and Engineering Infrastructure"
             className="w-full h-80 lg:h-96 object-cover"
             referrerPolicy="no-referrer"

@@ -1,5 +1,5 @@
 // ZaynoorPay PWA Service Worker
-const CACHE_NAME = 'zaynoorpay-cache-v1';
+const CACHE_NAME = 'zaynoorpay-cache-v2';
 const PRECACHE_ASSETS = [
   '/',
   '/index.html',
@@ -10,11 +10,13 @@ const PRECACHE_ASSETS = [
   '/apple-touch-icon.png'
 ];
 
-// Install: Pre-cache shell assets
+// Install: Pre-cache shell assets resiliently
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(PRECACHE_ASSETS);
+    caches.open(CACHE_NAME).then(async (cache) => {
+      await Promise.allSettled(
+        PRECACHE_ASSETS.map((asset) => cache.add(asset).catch(() => null))
+      );
     }).then(() => self.skipWaiting())
   );
 });
@@ -28,31 +30,34 @@ self.addEventListener('activate', (event) => {
           if (key !== CACHE_NAME) {
             return caches.delete(key);
           }
+          return Promise.resolve();
         })
       );
     }).then(() => self.clients.claim())
   );
 });
 
-// Fetch: Network-First for dynamic / API and navigation, Cache-First for static assets
+// Fetch: Network-First for API & navigation, Cache-First for static assets
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
 
-  // Skip non-GET requests and cross-origin external API calls (e.g. ad networks)
+  // Skip non-GET requests and cross-origin external calls (e.g. ad networks)
   if (request.method !== 'GET') return;
   if (url.origin !== location.origin && !url.hostname.includes('fonts.googleapis.com') && !url.hostname.includes('fonts.gstatic.com')) {
     return;
   }
 
-  // API endpoints: Network-first with short timeout
+  // API endpoints: Network-first with offline JSON response
   if (url.pathname.startsWith('/api/')) {
     event.respondWith(
       fetch(request).catch(() => {
-        return new Response(JSON.stringify({ 
-          status: 'offline', 
-          message: 'Operating in offline mode. Local cached state active.' 
+        return new Response(JSON.stringify({
+          success: false,
+          status: 'offline',
+          error: 'Network unavailable. Operating in offline mode.'
         }), {
+          status: 503,
           headers: { 'Content-Type': 'application/json' }
         });
       })
@@ -76,7 +81,7 @@ self.addEventListener('fetch', (event) => {
             caches.open(CACHE_NAME).then((cache) => cache.put(request, responseToCache));
           }
           return networkResponse;
-        });
+        }).catch(() => new Response('', { status: 404 }));
       })
     );
     return;
@@ -85,15 +90,19 @@ self.addEventListener('fetch', (event) => {
   // HTML Navigation: Network-first, fallback to cached index.html
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request).catch(() => {
-        return caches.match('/index.html');
+      fetch(request).catch(async () => {
+        const cached = await caches.match('/index.html');
+        return cached || Response.error();
       })
     );
     return;
   }
 
-  // Default: Network with cache fallback
+  // Default: Network with cache fallback (never return undefined)
   event.respondWith(
-    fetch(request).catch(() => caches.match(request))
+    fetch(request).catch(async () => {
+      const cached = await caches.match(request);
+      return cached || new Response('', { status: 504 });
+    })
   );
 });

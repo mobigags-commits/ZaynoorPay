@@ -2,6 +2,7 @@ import React from 'react';
 import { useApp } from '../../context/AppContext';
 import { ArrowLeft, Share2, ShieldCheck, CheckCircle2 } from 'lucide-react';
 import { AdSlot } from '../../components/common/AdSlot';
+import blogRemittanceImg from '../../assets/images/blog_digital_remittance_1792997933531.jpg';
 
 export const BlogArticlePage: React.FC = () => {
   const { navigate } = useApp();
@@ -58,7 +59,7 @@ export const BlogArticlePage: React.FC = () => {
           {/* Lead Photo */}
           <div className="rounded-2xl overflow-hidden border border-slate-200 shadow-xs">
             <img
-              src="/src/assets/images/blog_digital_remittance_1792997933531.jpg"
+              src={blogRemittanceImg}
               alt="Digital Remittance Mobile Interface and Official Payout Receipt"
               className="w-full h-80 object-cover"
               referrerPolicy="no-referrer"

@@ -2,6 +2,9 @@ import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { ArrowRight, BookOpen, Clock, User } from 'lucide-react';
 import { AdSenseBanner } from '../../components/common/AdSenseBanner';
+import blogRemittanceImg from '../../assets/images/blog_digital_remittance_1792997933531.jpg';
+import aboutTeamImg from '../../assets/images/about_fintech_team_1792997932115.jpg';
+import cardTitaniumImg from '../../assets/images/card_virtual_titanium_1792997932600.jpg';
 
 export const BlogPage: React.FC = () => {
   const { navigate } = useApp();
@@ -17,7 +20,7 @@ export const BlogPage: React.FC = () => {
       date: 'October 18, 2026',
       readTime: '6 min read',
       tag: 'Remittance',
-      image: '/src/assets/images/blog_digital_remittance_1792997933531.jpg',
+      image: blogRemittanceImg,
     },
     {
       id: 'double-entry-accounting-fintech',
@@ -28,7 +31,7 @@ export const BlogPage: React.FC = () => {
       date: 'October 12, 2026',
       readTime: '8 min read',
       tag: 'Engineering',
-      image: '/src/assets/images/about_fintech_team_1792997932115.jpg',
+      image: aboutTeamImg,
     },
     {
       id: 'protecting-your-pin-totp',
@@ -39,7 +42,7 @@ export const BlogPage: React.FC = () => {
       date: 'October 04, 2026',
       readTime: '5 min read',
       tag: 'Security',
-      image: '/src/assets/images/card_virtual_titanium_1792997932600.jpg',
+      image: cardTitaniumImg,
     },
   ];
 
