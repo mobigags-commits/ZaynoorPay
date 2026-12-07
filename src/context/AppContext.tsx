@@ -477,7 +477,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const saved = localStorage.getItem('zaynoor_theme');
     return saved === 'dark' ? 'dark' : 'light';
   });
-  const [appMode, setAppMode] = useState<'web' | 'mobile_app'>('web');
+  const [appMode, setAppMode] = useState<'web' | 'mobile_app'>(() => {
+    const isStandalone =
+      typeof window !== 'undefined' &&
+      (window.matchMedia?.('(display-mode: standalone)')?.matches ||
+        (window.navigator as unknown as { standalone?: boolean })?.standalone === true);
+    return isStandalone ? 'mobile_app' : 'web';
+  });
   const [demoMode, setDemoMode] = useState<boolean>(true);
 
   // Sync theme with document class and storage

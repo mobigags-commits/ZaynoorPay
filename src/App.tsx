@@ -39,6 +39,7 @@ import { CookiePolicyPage } from './pages/public/CookiePolicyPage';
 import { ComplaintsDisputesPage } from './pages/public/ComplaintsDisputesPage';
 import { AccessibilityStatementPage } from './pages/public/AccessibilityStatementPage';
 import { DisclaimerPage } from './pages/public/DisclaimerPage';
+import { MobileAppPage } from './pages/public/MobileAppPage';
 import { OfflineIndicator } from './components/common/OfflineIndicator';
 
 // Auth Pages
@@ -78,16 +79,15 @@ import { MaintenancePage } from './pages/system/MaintenancePage';
 const AppRouter: React.FC = () => {
   const { currentPath, appMode, theme } = useApp();
 
-  // If user selected interactive native mobile app mode
+  // If user selected interactive native mobile app mode or launched installed PWA
   if (appMode === 'mobile_app') {
     return (
-      <div className="min-h-screen flex flex-col bg-slate-900">
-        <Header />
+      <div className="min-h-screen flex flex-col bg-[#0B1224]">
         <main className="flex-1">
           <MobileAppSimulator />
         </main>
-        <Footer />
         <ReceiptModal />
+        <OfflineIndicator />
       </div>
     );
   }
@@ -123,6 +123,7 @@ const AppRouter: React.FC = () => {
     if (path === '/disputes') return <ComplaintsDisputesPage />;
     if (path === '/accessibility') return <AccessibilityStatementPage />;
     if (path === '/disclaimer') return <DisclaimerPage />;
+    if (path === '/app' || path === '/mobile-app' || path === '/download-app') return <MobileAppPage />;
 
     // Auth Pages
     if (path === '/login') return <LoginPage />;

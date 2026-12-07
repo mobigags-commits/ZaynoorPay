@@ -9,6 +9,7 @@ import {
   PhoneCall, 
   ArrowUpRight 
 } from 'lucide-react';
+import { PWAInstallButton } from './PWAInstallButton';
 
 export const Footer: React.FC = () => {
   const { navigate, t, language } = useApp();
@@ -36,6 +37,9 @@ export const Footer: React.FC = () => {
             <div className="flex items-center gap-3 text-xs text-[#D6B36A] pt-1">
               <ShieldCheck className="w-4 h-4 text-emerald-400" />
               <span className="font-medium">Cryptographic Double-Entry Ledger</span>
+            </div>
+            <div className="pt-2">
+              <PWAInstallButton variant="footer" />
             </div>
           </div>
 
@@ -127,6 +131,11 @@ export const Footer: React.FC = () => {
               <li>
                 <button onClick={() => navigate('/system-status')} className="hover:text-white transition-colors">
                   {t.footer.systemStatus}
+                </button>
+              </li>
+              <li>
+                <button onClick={() => navigate('/app')} className="hover:text-[#D6B36A] text-[#D6B36A] font-semibold transition-colors">
+                  {language === 'ur' ? 'موبائل ایپ (Android / iOS)' : 'Mobile App (Android / iOS)'}
                 </button>
               </li>
             </ul>

@@ -121,22 +121,6 @@
   </head>
   <body class="bg-slate-50 text-slate-900 antialiased selection:bg-[#C8102E] selection:text-white">
     <div id="root"></div>
-    
-    <!-- Service Worker Registration for PWA & Offline Support -->
-    <script>
-      if ('serviceWorker' in navigator) {
-        window.addEventListener('load', function() {
-          navigator.serviceWorker.register('/sw.js')
-            .then(function(reg) {
-              console.log('[PWA] ServiceWorker registered with scope: ', reg.scope);
-            })
-            .catch(function(err) {
-              console.log('[PWA] ServiceWorker registration failed: ', err);
-            });
-        });
-      }
-    </script>
-
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
