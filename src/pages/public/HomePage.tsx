@@ -24,34 +24,29 @@ export const HomePage: React.FC = () => {
   const { navigate, t, language, setAppMode } = useApp();
 
   // Interactive Live Currency Remittance Calculator
-  const [sendAmount, setSendAmount] = useState<number>(1000);
+  const [sendAmountInput, setSendAmountInput] = useState<string>('1000');
   const [sourceCurrency, setSourceCurrency] = useState<CurrencyCode>('USD');
   const [targetCurrency, setTargetCurrency] = useState<CurrencyCode>('PKR');
 
-  // Realistic FX rates (Sample real-world mid-market indicators)
-  const FX_RATES: Record<string, number> = {
-    'USD_PKR': 278.40,
-    'USD_EUR': 0.92,
-    'USD_GBP': 0.78,
-    'USD_AED': 3.6725,
-    'USD_SAR': 3.7510,
-    'GBP_PKR': 356.50,
-    'EUR_PKR': 302.20,
-    'AED_PKR': 75.80,
-    'SAR_PKR': 74.20,
+  // USD-indexed mid-market rates for all currency pairs
+  const USD_BASE: Record<CurrencyCode, number> = {
+    USD: 1.0,
+    PKR: 278.40,
+    EUR: 0.9215,
+    GBP: 0.7810,
+    AED: 3.6725,
+    SAR: 3.7510,
   };
 
   const getExchangeRate = (from: CurrencyCode, to: CurrencyCode): number => {
     if (from === to) return 1.0;
-    const pair = `${from}_${to}`;
-    if (FX_RATES[pair]) return FX_RATES[pair];
-    const reversePair = `${to}_${from}`;
-    if (FX_RATES[reversePair]) return parseFloat((1 / FX_RATES[reversePair]).toFixed(4));
-    return 1.0;
+    const cross = (1 / (USD_BASE[from] || 1)) * (USD_BASE[to] || 1);
+    return Number(cross.toFixed(4));
   };
 
+  const numericSendAmount = Math.max(0, parseFloat(sendAmountInput) || 0);
   const rate = getExchangeRate(sourceCurrency, targetCurrency);
-  const receivedAmount = (sendAmount * rate).toFixed(2);
+  const receivedAmount = (numericSendAmount * rate).toFixed(2);
   const estimatedFee = sourceCurrency === 'USD' ? 1.50 : 2.00;
 
   // FAQ Accordion State
@@ -222,8 +217,8 @@ export const HomePage: React.FC = () => {
                   type="number"
                   min="1"
                   max="10000"
-                  value={sendAmount}
-                  onChange={(e) => setSendAmount(Math.max(1, Number(e.target.value)))}
+                  value={sendAmountInput}
+                  onChange={(e) => setSendAmountInput(e.target.value)}
                   className="flex-1 px-4 py-3 bg-transparent text-lg font-bold text-slate-900 focus:outline-hidden font-mono"
                 />
                 <select

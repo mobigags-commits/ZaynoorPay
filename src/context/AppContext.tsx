@@ -611,8 +611,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     note?: string;
     customFee?: number;
   }) => {
-    if (amount <= 0) {
-      return { success: false, error: 'Transaction amount must be greater than zero.' };
+    if (!Number.isFinite(amount) || amount <= 0) {
+      return { success: false, error: 'Transaction amount must be a valid number greater than zero.' };
     }
 
     const currentBal = user.balances[currency] || 0;
@@ -694,18 +694,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     setTransactions(prev => [newTx, ...prev]);
 
-    // Commit to permanent database storage
-    fetch('/api/wallet/transfer', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        amount,
-        currency,
-        recipient,
-        note: note || newTx.title,
-        category,
-      }),
-    }).catch(() => {});
+    // Commit to permanent database storage (add_money/withdraw are persisted by their dedicated /api/wallet/deposit and /api/wallet/withdraw endpoints)
+    if (type !== 'add_money' && type !== 'withdraw') {
+      fetch('/api/wallet/transfer', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: newTx.type,
+          title: newTx.title,
+          amount,
+          currency,
+          recipient,
+          note: note || newTx.title,
+          category,
+        }),
+      }).catch(() => {});
+    }
 
     // Real-time zero-investment owner revenue accretion from platform transactions
     const earnedFee = customFee > 0 ? customFee : (type === 'bill_payment' ? 0.35 : (type === 'mobile_topup' ? 0.25 : (type === 'merchant_qr' ? 0.40 : 0.10)));

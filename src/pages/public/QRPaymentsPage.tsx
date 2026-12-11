@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { QrCode, Camera, Scan, CheckCircle2, ShieldCheck, RefreshCw } from 'lucide-react';
+import { QrCode, Camera, Scan, CheckCircle2, AlertCircle } from 'lucide-react';
 
 export const QRPaymentsPage: React.FC = () => {
-  const { user, performTransaction } = useApp();
+  const { performTransaction } = useApp();
   const [mode, setMode] = useState<'scan' | 'generate'>('scan');
   const [isScanning, setIsScanning] = useState(false);
   const [scanResult, setScanResult] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState('');
 
   // Dynamic QR generation
   const [customAmount, setCustomAmount] = useState('50.00');
@@ -15,11 +16,12 @@ export const QRPaymentsPage: React.FC = () => {
   const handleSimulateScan = () => {
     setIsScanning(true);
     setScanResult(null);
+    setErrorMsg('');
 
     setTimeout(() => {
       setIsScanning(false);
-      setScanResult('EMV-QR: Gloria Jean’s Coffees (Till #4019)');
-      performTransaction({
+      const merchantLabel = 'EMV-QR: Gloria Jean’s Coffees (Till #4019)';
+      const res = performTransaction({
         type: 'merchant_qr',
         amount: 14.80,
         currency: 'USD',
@@ -27,7 +29,12 @@ export const QRPaymentsPage: React.FC = () => {
         category: 'merchant',
         note: 'QR Terminal Scan Payment',
       });
-    }, 2000);
+      if (res.success) {
+        setScanResult(merchantLabel);
+      } else {
+        setErrorMsg(res.error || 'QR payment failed due to insufficient balance or account limit.');
+      }
+    }, 1500);
   };
 
   return (
@@ -80,6 +87,13 @@ export const QRPaymentsPage: React.FC = () => {
                 </span>
                 <span className="text-[10px] text-slate-500 mt-1">EMVCo / Raast / ISO 20022</span>
               </div>
+
+              {errorMsg && (
+                <div className="p-4 bg-rose-50 text-rose-700 border border-rose-200 rounded-xl text-xs flex items-center justify-center gap-2">
+                  <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />
+                  <span>{errorMsg}</span>
+                </div>
+              )}
 
               {scanResult && (
                 <div className="p-4 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-xl text-xs flex items-center justify-center gap-2">

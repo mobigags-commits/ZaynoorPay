@@ -137,7 +137,9 @@ export const CustomerDashboardPage: React.FC = () => {
               <div className="w-full h-2 bg-white/10 rounded-full overflow-hidden">
                 <div
                   className="h-full bg-[#D6B36A] rounded-full"
-                  style={{ width: `${(user.monthlyLimitRemaining / user.monthlyLimitTotal) * 100}%` }}
+                  style={{
+                    width: `${user.monthlyLimitTotal > 0 ? Math.min(100, Math.max(0, (user.monthlyLimitRemaining / user.monthlyLimitTotal) * 100)) : 0}%`,
+                  }}
                 />
               </div>
             </div>

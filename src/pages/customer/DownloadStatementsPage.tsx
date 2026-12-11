@@ -17,7 +17,44 @@ export const DownloadStatementsPage: React.FC = () => {
     const totalInflow = filtered.filter(t => t.type === 'receive' || t.type === 'add_money').reduce((acc, c) => acc + c.amount, 0);
     const totalOutflow = filtered.filter(t => t.type !== 'receive' && t.type !== 'add_money').reduce((acc, c) => acc + c.amount, 0);
 
-    const statementContent = `
+    let fileContent = '';
+    let mimeType = 'text/plain;charset=utf-8';
+    let ext = 'txt';
+
+    if (format === 'json') {
+      fileContent = JSON.stringify(
+        {
+          accountHolder: user.name,
+          accountId: user.id,
+          jurisdiction: user.country,
+          kycTier: user.tier,
+          statementPeriod: period,
+          currency,
+          closingBalance: user.balances[currency] || 0,
+          totalInboundCredits: totalInflow,
+          totalOutboundDebits: totalOutflow,
+          netPosition: totalInflow - totalOutflow,
+          transactions: filtered,
+          generatedAt: new Date().toISOString(),
+        },
+        null,
+        2
+      );
+      mimeType = 'application/json;charset=utf-8';
+      ext = 'json';
+    } else if (format === 'csv') {
+      const headers = ['Reference', 'Timestamp', 'Type', 'Title', 'Party', 'Currency', 'Amount', 'Fee', 'Status'];
+      const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const rows = filtered.map((t) =>
+        [t.referenceNumber, t.timestamp, t.type, t.title, t.recipient, t.currency, t.amount.toFixed(2), t.fee.toFixed(2), t.status]
+          .map(esc)
+          .join(',')
+      );
+      fileContent = [headers.join(','), ...rows].join('\r\n') + '\r\n';
+      mimeType = 'text/csv;charset=utf-8';
+      ext = 'csv';
+    } else {
+      fileContent = `
 ================================================================================
              ZAYNOORPAY OFFICIAL MULTI-CURRENCY FINANCIAL STATEMENT
 ================================================================================
@@ -43,13 +80,14 @@ ${filtered.map(t => `${t.referenceNumber.padEnd(24)} ${t.timestamp.padEnd(17)} $
 This official digital statement is verified by ZaynoorPay Cryptographic Core.
 DEMO ENVIRONMENT RECONCILIATION - NO STATUTORY LIENS ATTACHED
 ================================================================================
-    `;
+      `.trim();
+    }
 
-    const blob = new Blob([statementContent], { type: 'text/plain' });
+    const blob = new Blob([fileContent], { type: mimeType });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `ZaynoorPay_Official_Statement_${currency}_${period}.txt`;
+    a.download = `ZaynoorPay_Statement_${currency}_${period}.${ext}`;
     a.click();
     URL.revokeObjectURL(url);
 

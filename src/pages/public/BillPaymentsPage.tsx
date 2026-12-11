@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { Receipt, Zap, Flame, Droplets, Wifi, GraduationCap, CheckCircle2, AlertCircle, ArrowRight } from 'lucide-react';
+import { Receipt, Zap, Flame, Droplets, Wifi, GraduationCap, AlertCircle } from 'lucide-react';
 
 interface BillCompany {
   id: string;
@@ -28,14 +28,12 @@ export const BillPaymentsPage: React.FC = () => {
 
   const [selectedCompany, setSelectedCompany] = useState<BillCompany>(companies[0]);
   const [consumerNumber, setConsumerNumber] = useState(companies[0].sampleConsumer);
-  const [billFetched, setBillFetched] = useState<boolean>(true);
   const [isPaying, setIsPaying] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
   const handleSelectCompany = (comp: BillCompany) => {
     setSelectedCompany(comp);
     setConsumerNumber(comp.sampleConsumer);
-    setBillFetched(true);
     setErrorMsg('');
   };
 
@@ -43,16 +41,21 @@ export const BillPaymentsPage: React.FC = () => {
     e.preventDefault();
     setErrorMsg('');
 
+    if (!consumerNumber.trim()) {
+      setErrorMsg('Please enter a valid consumer or reference number.');
+      return;
+    }
+
     setIsPaying(true);
     const res = performTransaction({
       type: 'bill_payment',
       amount: selectedCompany.sampleAmount,
       currency: 'USD',
       recipient: selectedCompany.name,
-      recipientAccount: consumerNumber,
+      recipientAccount: consumerNumber.trim(),
       category: 'utility',
       note: `${selectedCompany.duePeriod} Bill Settlement`,
-      customFee: 0.00, // 0 fee for consumers
+      customFee: 0.00,
     });
 
     setIsPaying(false);
@@ -148,26 +151,24 @@ export const BillPaymentsPage: React.FC = () => {
                 />
               </div>
 
-              {billFetched && (
-                <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100 space-y-2 text-xs">
-                  <div className="flex justify-between">
-                    <span className="text-slate-500">Consumer Name:</span>
-                    <span className="font-semibold text-slate-800">{user.name}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-500">Bill Status:</span>
-                    <span className="text-amber-600 font-bold">UNPAID (Due: Nov 05, 2026)</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-500">Service Fee:</span>
-                    <span className="text-emerald-600 font-semibold">$0.00 (Free)</span>
-                  </div>
-                  <div className="flex justify-between pt-2 border-t border-slate-200 text-sm font-bold text-[#101A33]">
-                    <span>Total Amount Due:</span>
-                    <span className="font-mono text-[#C8102E]">${selectedCompany.sampleAmount.toFixed(2)} USD</span>
-                  </div>
+              <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100 space-y-2 text-xs">
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Consumer Name:</span>
+                  <span className="font-semibold text-slate-800">{user.name}</span>
                 </div>
-              )}
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Bill Status:</span>
+                  <span className="text-amber-600 font-bold">UNPAID (Due: Nov 05, 2026)</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Service Fee:</span>
+                  <span className="text-emerald-600 font-semibold">$0.00 (Free)</span>
+                </div>
+                <div className="flex justify-between pt-2 border-t border-slate-200 text-sm font-bold text-[#101A33]">
+                  <span>Total Amount Due:</span>
+                  <span className="font-mono text-[#C8102E]">${selectedCompany.sampleAmount.toFixed(2)} USD</span>
+                </div>
+              </div>
 
               <button
                 type="submit"

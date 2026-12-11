@@ -253,9 +253,10 @@ async function createServer() {
   // --- 2. WALLET DEPOSIT & TRANSACTION PERMANENCE ---
   app.post('/api/wallet/deposit', rateLimit(25, 60000), (req: Request, res: Response) => {
     const { amount, currency, method, referenceNumber, proofSlipNote } = req.body;
+    const parsedAmount = Number(amount);
 
-    if (!amount || Number(amount) <= 0) {
-      return res.status(400).json({ success: false, error: 'Valid deposit amount is required.' });
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+      return res.status(400).json({ success: false, error: 'Valid positive deposit amount is required.' });
     }
 
     if (!currency || !method) {
@@ -264,17 +265,17 @@ async function createServer() {
 
     const txRecord = dbManager.addTransaction({
       type: 'add_money',
-      title: `Deposit via ${method}`,
-      amount: Number(amount),
+      title: `Deposit via ${String(method).trim()}`,
+      amount: parsedAmount,
       currency: String(currency),
       fee: 0,
-      netAmount: Number(amount),
+      netAmount: parsedAmount,
       recipient: 'Zaynoor Primary Wallet',
-      sender: `Inbound (${method})`,
+      sender: `Inbound (${String(method).trim()})`,
       status: 'completed',
       category: 'deposit',
       referenceNumber: referenceNumber || `ZN-DEP-${Date.now()}`,
-      note: proofSlipNote || `Settled via ${method}`,
+      note: proofSlipNote || `Settled via ${String(method).trim()}`,
     });
 
     res.json({
@@ -287,33 +288,41 @@ async function createServer() {
 
   // --- 3. WALLET WITHDRAWAL PERMANENCE ---
   app.post('/api/wallet/withdraw', rateLimit(20, 60000), (req: Request, res: Response) => {
-    const { amount, currency, method, recipientAccount, pinCode } = req.body;
+    const { amount, currency, method, recipientAccount } = req.body;
+    const parsedAmount = Number(amount);
 
-    if (!amount || Number(amount) <= 0) {
-      return res.status(400).json({ success: false, error: 'Valid withdrawal amount is required.' });
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+      return res.status(400).json({ success: false, error: 'Valid positive withdrawal amount is required.' });
     }
 
-    if (!recipientAccount) {
-      return res.status(400).json({ success: false, error: 'Destination account/IBAN is required.' });
+    if (!currency || !recipientAccount || !String(recipientAccount).trim()) {
+      return res.status(400).json({ success: false, error: 'Currency and destination account/IBAN are required.' });
     }
 
+    const railLabel = method ? String(method).trim() : 'Direct Payout';
     const fee = currency === 'PKR' ? 25 : 1.5;
-    const netPayout = Number(amount) - fee;
+    if (parsedAmount <= fee) {
+      return res.status(400).json({
+        success: false,
+        error: `Withdrawal amount must exceed the ${currency} ${fee} settlement fee.`,
+      });
+    }
+    const netPayout = parseFloat((parsedAmount - fee).toFixed(2));
 
     const txRecord = dbManager.addTransaction({
       type: 'withdraw',
-      title: `Withdrawal via ${method}`,
-      amount: Number(amount),
+      title: `Withdrawal via ${railLabel}`,
+      amount: parsedAmount,
       currency: String(currency),
       fee,
       netAmount: netPayout,
-      recipient: String(recipientAccount),
+      recipient: String(recipientAccount).trim(),
       sender: 'Zaynoor Wallet Treasury',
-      recipientAccount: String(recipientAccount),
+      recipientAccount: String(recipientAccount).trim(),
       status: 'completed',
       category: 'withdrawal',
       referenceNumber: `ZN-WD-${Date.now()}`,
-      note: `Dispatched to ${recipientAccount} via ${method}`,
+      note: `Dispatched to ${String(recipientAccount).trim()} via ${railLabel}`,
     });
 
     res.json({
@@ -326,21 +335,24 @@ async function createServer() {
 
   // --- 4. WALLET TRANSFER PERMANENCE ---
   app.post('/api/wallet/transfer', rateLimit(25, 60000), (req: Request, res: Response) => {
-    const { amount, currency, recipient, note, category } = req.body;
+    const { amount, currency, recipient, note, category, type, title } = req.body;
+    const parsedAmount = Number(amount);
 
-    if (!amount || Number(amount) <= 0 || !recipient) {
-      return res.status(400).json({ success: false, error: 'Amount and recipient are required.' });
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0 || !recipient || !String(recipient).trim()) {
+      return res.status(400).json({ success: false, error: 'Valid positive amount and recipient are required.' });
     }
 
-    const fee = Number(amount) > 1000 ? 1.0 : 0.5;
+    const allowedTypes = new Set(['send', 'receive', 'bill_payment', 'mobile_topup', 'merchant_qr']);
+    const resolvedType = (typeof type === 'string' && allowedTypes.has(type) ? type : 'send') as 'send' | 'receive' | 'bill_payment' | 'mobile_topup' | 'merchant_qr';
+    const fee = parsedAmount > 1000 ? 1.0 : 0.5;
     const txRecord = dbManager.addTransaction({
-      type: 'send',
-      title: `Transfer to ${recipient}`,
-      amount: Number(amount),
+      type: resolvedType,
+      title: title ? String(title).trim() : `Transfer to ${String(recipient).trim()}`,
+      amount: parsedAmount,
       currency: currency || 'USD',
       fee,
-      netAmount: Number(amount) + fee,
-      recipient: String(recipient),
+      netAmount: parseFloat((parsedAmount + fee).toFixed(2)),
+      recipient: String(recipient).trim(),
       status: 'completed',
       category: category || 'transfer',
       referenceNumber: `ZN-TX-${Date.now()}`,
@@ -390,7 +402,11 @@ async function createServer() {
     if (!name || !email) {
       return res.status(400).json({ success: false, error: 'Name and email are required.' });
     }
-    const newUser = dbManager.addUser({ name, email, phone, role, tier, kycStatus });
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(String(email).trim())) {
+      return res.status(400).json({ success: false, error: 'Valid email address format required.' });
+    }
+    const newUser = dbManager.addUser({ name: String(name).trim(), email: String(email).trim().toLowerCase(), phone, role, tier, kycStatus });
     res.json({ success: true, data: newUser, message: 'User added to database.' });
   });
 
@@ -511,10 +527,14 @@ async function createServer() {
     if (!name || !email || !password) {
       return res.status(400).json({ success: false, error: 'Name, email, and password required.' });
     }
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(String(email).trim())) {
+      return res.status(400).json({ success: false, error: 'Valid email address format required.' });
+    }
     const user = dbManager.addUser({
-      name,
-      email,
-      phone: phone || '',
+      name: String(name).trim(),
+      email: String(email).trim().toLowerCase(),
+      phone: phone ? String(phone).trim() : '',
       role: 'customer',
       tier: 1,
       kycStatus: 'pending',

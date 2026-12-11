@@ -8,7 +8,7 @@ export const InternationalTransfersPage: React.FC = () => {
 
   const [fromCurrency, setFromCurrency] = useState<CurrencyCode>('USD');
   const [toCurrency, setToCurrency] = useState<CurrencyCode>('PKR');
-  const [sendAmount, setSendAmount] = useState<number>(1000);
+  const [sendAmountInput, setSendAmountInput] = useState<string>('1000');
   const [recipientName, setRecipientName] = useState('Tariq Mahmood');
   const [destinationIban, setDestinationIban] = useState('PK36MEZN00099120491029');
   const [destinationBank, setDestinationBank] = useState('Meezan Bank Ltd');
@@ -25,34 +25,42 @@ export const InternationalTransfersPage: React.FC = () => {
     { from: 'European Union (EUR)', to: 'Pakistan (PKR)', rate: 302.20, time: '< 10 mins', badge: 'SEPA Bridge' },
   ];
 
-  const FX: Record<string, number> = {
-    'USD_PKR': 278.40,
-    'GBP_PKR': 356.50,
-    'AED_PKR': 75.80,
-    'SAR_PKR': 74.20,
-    'EUR_PKR': 302.20,
-    'USD_EUR': 0.92,
-    'USD_GBP': 0.78,
+  // USD base units per 1 USD for complete cross-rate conversions
+  const USD_BASE: Record<CurrencyCode, number> = {
+    USD: 1.0,
+    PKR: 278.40,
+    EUR: 0.9215,
+    GBP: 0.7810,
+    AED: 3.6725,
+    SAR: 3.7510,
   };
 
-  const getRate = (f: string, t: string) => {
+  const getRate = (f: CurrencyCode, t: CurrencyCode) => {
     if (f === t) return 1.0;
-    const pair = `${f}_${t}`;
-    return FX[pair] || 1.0;
+    const usdAmount = 1 / (USD_BASE[f] || 1);
+    const cross = usdAmount * (USD_BASE[t] || 1);
+    return Number(cross.toFixed(4));
   };
 
+  const parsedSendAmount = Math.max(0, parseFloat(sendAmountInput) || 0);
   const rate = getRate(fromCurrency, toCurrency);
   const fee = fromCurrency === 'USD' ? 1.50 : 2.00;
-  const targetPayout = (sendAmount * rate).toFixed(2);
+  const targetPayout = (parsedSendAmount * rate).toFixed(2);
 
   const handleExecuteRemittance = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
+
+    if (!Number.isFinite(parsedSendAmount) || parsedSendAmount < 10) {
+      setErrorMsg(`Minimum international remittance amount is 10 ${fromCurrency}.`);
+      return;
+    }
+
     setIsSubmitting(true);
 
     const res = performTransaction({
       type: 'send',
-      amount: sendAmount,
+      amount: parsedSendAmount,
       currency: fromCurrency,
       recipient: `${recipientName} (${destinationBank} - ${toCurrency})`,
       recipientAccount: destinationIban,
@@ -110,8 +118,8 @@ export const InternationalTransfersPage: React.FC = () => {
                     type="number"
                     step="1"
                     min="10"
-                    value={sendAmount}
-                    onChange={(e) => setSendAmount(Math.max(10, Number(e.target.value)))}
+                    value={sendAmountInput}
+                    onChange={(e) => setSendAmountInput(e.target.value)}
                     className="flex-1 px-4 py-2.5 font-mono text-base font-bold text-slate-900 focus:outline-hidden"
                     required
                   />
@@ -225,7 +233,7 @@ export const InternationalTransfersPage: React.FC = () => {
                 className="w-full py-3.5 bg-[#C8102E] hover:bg-[#850D22] text-white font-bold text-xs rounded-xl shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
               >
                 <ShieldCheck className="w-4 h-4 text-[#D6B36A]" />
-                <span>{isSubmitting ? 'Verifying Compliance...' : `Send ${fromCurrency} ${sendAmount} Now`}</span>
+                <span>{isSubmitting ? 'Verifying Compliance...' : `Send ${fromCurrency} ${parsedSendAmount.toLocaleString()} Now`}</span>
               </button>
 
             </form>

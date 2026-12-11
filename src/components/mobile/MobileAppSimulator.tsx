@@ -26,6 +26,7 @@ import {
   Lock,
   Unlock,
   ArrowLeft,
+  AlertCircle,
 } from 'lucide-react';
 import { CurrencyCode } from '../../types';
 
@@ -63,6 +64,7 @@ export const MobileAppSimulator: React.FC = () => {
   const [activeSheet, setActiveSheet] = useState<'none' | 'send' | 'deposit' | 'withdraw' | 'owner'>('none');
   const [sheetError, setSheetError] = useState('');
   const [successNotice, setSuccessNotice] = useState('');
+  const [errorNotice, setErrorNotice] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   // Send Form
@@ -98,8 +100,15 @@ export const MobileAppSimulator: React.FC = () => {
   const isUrdu = language === 'ur';
 
   const showToast = (msg: string) => {
+    setErrorNotice('');
     setSuccessNotice(msg);
     setTimeout(() => setSuccessNotice(''), 4000);
+  };
+
+  const showErrorToast = (msg: string) => {
+    setSuccessNotice('');
+    setErrorNotice(msg);
+    setTimeout(() => setErrorNotice(''), 4500);
   };
 
   const handleQuickSend = (e: React.FormEvent) => {
@@ -238,7 +247,14 @@ export const MobileAppSimulator: React.FC = () => {
   const handleMobileTopup = (e: React.FormEvent) => {
     e.preventDefault();
     const num = parseFloat(topupAmount);
-    if (isNaN(num) || num <= 0 || !topupPhone.trim()) return;
+    if (!Number.isFinite(num) || num <= 0) {
+      showErrorToast(isUrdu ? 'درست رقم درج کریں۔' : 'Enter a valid recharge amount greater than zero.');
+      return;
+    }
+    if (!topupPhone.trim()) {
+      showErrorToast(isUrdu ? 'موبائل نمبر درج کریں۔' : 'Enter a valid mobile phone number.');
+      return;
+    }
     const res = performTransaction({
       type: 'mobile_topup',
       amount: num,
@@ -248,7 +264,9 @@ export const MobileAppSimulator: React.FC = () => {
       note: `Mobile App ${topupCarrier} Recharge`,
     });
     if (res.success) {
-      showToast(`Recharged ${topupCarrier} ${topupPhone} ($${num})`);
+      showToast(`Recharged ${topupCarrier} ${topupPhone} ($${num.toFixed(2)})`);
+    } else {
+      showErrorToast(res.error || 'Mobile recharge failed');
     }
   };
 
@@ -256,7 +274,7 @@ export const MobileAppSimulator: React.FC = () => {
     setIsScanning(true);
     setTimeout(() => {
       setIsScanning(false);
-      performTransaction({
+      const res = performTransaction({
         type: 'merchant_qr',
         amount: 22.5,
         currency: 'USD',
@@ -264,7 +282,11 @@ export const MobileAppSimulator: React.FC = () => {
         category: 'merchant',
         note: 'Mobile App QR Scan payment',
       });
-      showToast('QR Merchant Payment Completed!');
+      if (res.success) {
+        showToast('QR Merchant Payment Completed ($22.50)!');
+      } else {
+        showErrorToast(res.error || 'QR Merchant Payment failed');
+      }
     }, 1500);
   };
 
@@ -324,11 +346,17 @@ export const MobileAppSimulator: React.FC = () => {
         </div>
       )}
 
-      {/* Toast Notification */}
+      {/* Toast Notifications */}
       {successNotice && (
         <div className="absolute top-12 left-3 right-3 z-40 bg-emerald-600 text-white p-2.5 rounded-xl shadow-lg flex items-center gap-2 text-xs">
           <CheckCircle className="w-4 h-4 shrink-0" />
           <span className="truncate font-medium">{successNotice}</span>
+        </div>
+      )}
+      {errorNotice && (
+        <div className="absolute top-12 left-3 right-3 z-40 bg-rose-600 text-white p-2.5 rounded-xl shadow-lg flex items-center gap-2 text-xs">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span className="truncate font-medium">{errorNotice}</span>
         </div>
       )}
 
@@ -676,7 +704,11 @@ export const MobileAppSimulator: React.FC = () => {
                         category: 'utility',
                         note: `${b.cat} bill clearance`,
                       });
-                      if (res.success) showToast(`Paid ${b.name}!`);
+                      if (res.success) {
+                        showToast(`Paid ${b.name}!`);
+                      } else {
+                        showErrorToast(res.error || 'Bill payment failed');
+                      }
                     }}
                     className="px-2.5 py-1 bg-[#101A33] border border-[#D6B36A]/50 text-[#D6B36A] text-[11px] rounded-lg font-semibold cursor-pointer"
                   >
