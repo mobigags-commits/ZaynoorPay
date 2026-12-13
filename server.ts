@@ -75,32 +75,66 @@ async function createServer() {
   };
 
   // 4. Critical Search Engine Endpoints (XML Sitemap & robots.txt)
-  app.get(['/sitemap.xml', '/sitemap_index.xml'], (req: Request, res: Response) => {
+  const resolvePublicOrigin = (req: Request): string => {
+    const rawHost = ((req.headers['x-forwarded-host'] as string) || req.headers.host || '').split(',')[0].trim();
+    const rawProto = ((req.headers['x-forwarded-proto'] as string) || req.protocol || 'https').split(',')[0].trim();
+    if (rawHost && !rawHost.startsWith('localhost') && !rawHost.startsWith('127.0.0.1')) {
+      return `${rawProto === 'http' ? 'https' : rawProto}://${rawHost}`;
+    }
+    if (process.env.APP_URL) {
+      return process.env.APP_URL.replace(/\/+$/, '');
+    }
+    return 'https://zaynoorpay.com';
+  };
+
+  const FALLBACK_SITEMAP_PATHS = [
+    '/', '/app', '/features', '/how-it-works', '/deposit', '/add-money',
+    '/withdraw', '/send', '/receive', '/bills', '/topups', '/merchant-payments',
+    '/qr-payments', '/international-transfers', '/fees-limits', '/supported-coverage',
+    '/security', '/about', '/contact', '/help', '/blog', '/signup', '/login',
+    '/privacy-policy', '/terms', '/cookie-policy', '/disputes', '/accessibility', '/disclaimer',
+  ];
+
+  app.get(['/sitemap.xml', '/sitemap_index.xml', '/sitemaps.xml', '/sitemap'], (req: Request, res: Response) => {
+    const origin = resolvePublicOrigin(req);
     const candidates = [
+      path.resolve(process.cwd(), 'public', 'sitemap.xml'),
+      path.resolve(process.cwd(), 'dist', 'sitemap.xml'),
       path.resolve(__dirname, 'public', 'sitemap.xml'),
       path.resolve(__dirname, 'dist', 'sitemap.xml'),
     ];
     const found = candidates.find((p) => fs.existsSync(p));
+    let xml = '';
     if (found) {
-      res.setHeader('Content-Type', 'application/xml; charset=utf-8');
-      res.setHeader('Cache-Control', 'public, max-age=3600');
-      return res.sendFile(found);
+      xml = fs.readFileSync(found, 'utf-8').replace(/https:\/\/zaynoorpay\.com/g, origin);
+    } else {
+      const today = new Date().toISOString().slice(0, 10);
+      const urls = FALLBACK_SITEMAP_PATHS.map(
+        (p) => `  <url>\n    <loc>${origin}${p}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>${p === '/' ? 'daily' : 'weekly'}</changefreq>\n    <priority>${p === '/' ? '1.0' : '0.8'}</priority>\n  </url>`
+      ).join('\n');
+      xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
     }
-    res.status(404).send('Sitemap not found');
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.status(200).send(xml);
   });
 
   app.get('/robots.txt', (req: Request, res: Response) => {
+    const origin = resolvePublicOrigin(req);
     const candidates = [
+      path.resolve(process.cwd(), 'public', 'robots.txt'),
+      path.resolve(process.cwd(), 'dist', 'robots.txt'),
       path.resolve(__dirname, 'public', 'robots.txt'),
       path.resolve(__dirname, 'dist', 'robots.txt'),
     ];
     const found = candidates.find((p) => fs.existsSync(p));
-    if (found) {
-      res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-      res.setHeader('Cache-Control', 'public, max-age=3600');
-      return res.sendFile(found);
-    }
-    res.status(404).send('Robots.txt not found');
+    let txt = found
+      ? fs.readFileSync(found, 'utf-8')
+      : 'User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /dashboard\nSitemap: https://zaynoorpay.com/sitemap.xml\n';
+    txt = txt.replace(/Sitemap:\s*https:\/\/zaynoorpay\.com\/sitemap\.xml/gi, `Sitemap: ${origin}/sitemap.xml`);
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.status(200).send(txt);
   });
 
   // 5. REST API Endpoints

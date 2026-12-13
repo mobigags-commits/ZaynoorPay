@@ -1,9 +1,11 @@
 # Robots.txt for ZaynoorPay
 User-agent: *
 Allow: /
+Allow: /app
 Allow: /features
 Allow: /how-it-works
 Allow: /deposit
+Allow: /add-money
 Allow: /withdraw
 Allow: /send
 Allow: /receive
@@ -21,11 +23,17 @@ Allow: /blog
 Allow: /about
 Allow: /privacy-policy
 Allow: /terms
+Allow: /cookie-policy
+Allow: /disputes
+Allow: /accessibility
+Allow: /disclaimer
 
 # Disallow private user/admin dashboards from indexing
 Disallow: /dashboard
 Disallow: /admin
 Disallow: /admin/*
+Disallow: /admin-login
+Disallow: /owner-earnings
 Disallow: /wallet-history
 Disallow: /beneficiaries
 Disallow: /profile
@@ -37,4 +45,3 @@ Disallow: /download-statements
 
 # Sitemap declaration
 Sitemap: https://zaynoorpay.com/sitemap.xml
-Sitemap: /sitemap.xml
