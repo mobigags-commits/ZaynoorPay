@@ -13,6 +13,11 @@
     <!-- Google AdSense (Preserved) -->
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7550936944889241"
      crossorigin="anonymous"></script>
+
+    <!-- Google AdSense AMP Auto Ads -->
+    <script async custom-element="amp-auto-ads"
+            src="https://cdn.ampproject.org/v0/amp-auto-ads-0.1.js">
+    </script>
     
     <!-- Progressive Web App (PWA) Standards -->
     <meta name="theme-color" content="#C8102E" />
@@ -119,6 +124,9 @@
     </script>
   </head>
   <body class="bg-slate-50 text-slate-900 antialiased selection:bg-[#C8102E] selection:text-white">
+    <amp-auto-ads type="adsense"
+            data-ad-client="ca-pub-7550936944889241">
+    </amp-auto-ads>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
